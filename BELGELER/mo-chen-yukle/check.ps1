@@ -1,9 +1,10 @@
-# SINIR: Rapor eder, duzeltmez; onay uretmez. check.ps1 su an yalniz Python projelerini (py_compile, ruff, pytest/unittest) ve DURUM.md butunlugunu denetler; diger diller icin projeye ozel test komutu eklenmelidir.
+# SINIR: Rapor eder, duzeltmez; onay uretmez. check.ps1 DURUM.md butunlugunu ve Python projelerini denetler. Testler, izolasyonlari kullanici tarafindan acikca yetkilendirilmedikce varsayilan olarak calistirilmaz.
 param(
     [switch]$DurumOnly,
     [switch]$SkipLint,
     [switch]$SkipTests,
     [switch]$AllowNoTests,
+    [switch]$AllowUnisolatedTests,
     [string]$Compare = ""
 )
 
@@ -49,10 +50,11 @@ function Add-Ok([string]$msg) {
     Write-Host "[TAMAM] $msg" -ForegroundColor Green
 }
 
-function Test-IsoDate([string]$value) {
-    $parsedDate = [datetime]::MinValue
-    return [datetime]::TryParseExact($value, "yyyy-MM-dd", [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$parsedDate)
+$ValidationPath = Join-Path $PSScriptRoot "validation.ps1"
+if (-not (Test-Path -LiteralPath $ValidationPath)) {
+    throw "Dogrulama yardimcisi bulunamadi: $ValidationPath"
 }
+. $ValidationPath
 
 function Is-Excluded([string]$fullPath) {
     $relPath = $fullPath
@@ -71,6 +73,24 @@ function Is-Excluded([string]$fullPath) {
 # ==========================================================
 # 1. DURUM.MD BUTUNLUK, KIMLIK VE SAYAC KONTROLU
 # ==========================================================
+$PreviousTestMode = $env:MOCHEN_TEST_MODE
+$PreviousTestDataDir = $env:MOCHEN_TEST_DATA_DIR
+$PreviousPyCache = $env:PYTHONPYCACHEPREFIX
+$TestDataRoot = $null
+$scriptExitCode = 0
+
+try {
+    if (-not $DurumOnly) {
+        $TestDataRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("mo-chen-tests-" + [guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $TestDataRoot -Force | Out-Null
+        $env:PYTHONPYCACHEPREFIX = Join-Path $TestDataRoot "pycache"
+        if ($AllowUnisolatedTests -and -not $SkipTests) {
+            $env:MOCHEN_TEST_MODE = "1"
+            $env:MOCHEN_TEST_DATA_DIR = Join-Path $TestDataRoot "test-data"
+            New-Item -ItemType Directory -Path $env:MOCHEN_TEST_DATA_DIR -Force | Out-Null
+        }
+    }
+
 Write-Host "`n=== 1. DURUM.md Denetimi ===" -ForegroundColor Cyan
 
 if (-not (Test-Path $DurumPath)) {
@@ -223,19 +243,12 @@ if (-not (Test-Path $DurumPath)) {
             Add-Warn "Olasi gizli bilgi iceren satir (deger gosterilmedi): '$($line.Substring(0, [Math]::Min(30, $line.Length)))...'"
         }
 
-        # DOĞRULA tarih kontrolu: bicim, takvim gecerliligi ve gecerlilik tarihi
-        if ([regex]::IsMatch($line, "\(\s*$L_Dogrula\b")) {
-            $rxDog = [regex]::Match($line, "\(\s*$L_Dogrula\s*:\s*([^\)]*)\)")
-            if (-not $rxDog.Success) {
-                Add-Err "DOĞRULA kaydi bicimi gecersiz: $($line.Trim())"
-            } else {
-                $dogDate = $rxDog.Groups[1].Value.Trim()
-                if (-not (Test-IsoDate $dogDate)) {
-                    Add-Err "DOĞRULA tarihi gecersiz veya takvimde yok ('$dogDate'): $($line.Trim())"
-                } elseif ($todayStr -gt $dogDate) {
-                    Add-Warn "Suresi gecmis DOĞRULA kaydi ($dogDate): $($line.Trim())"
-                }
-            }
+        # DOĞRULA kaydini bagimsiz ve regresyon testli yardimciyla denetle.
+        $dogResult = Get-DogrulaRecordStatus -Line $line -Label $L_Dogrula -Today $todayStr
+        if ($dogResult.Status -eq "Invalid") {
+            Add-Err "DOĞRULA kaydi gecersiz: $($line.Trim())"
+        } elseif ($dogResult.Status -eq "Expired") {
+            Add-Warn "Suresi gecmis DOĞRULA kaydi ($($dogResult.Date)): $($line.Trim())"
         }
 
         if ($section -eq "KARARLAR") {
@@ -439,22 +452,6 @@ if ($Compare -ne "") {
     }
 }
 
-# Python derleme onbellegi ve test verileri icin gecici alan.
-$TestDataRoot = $null
-$PreviousTestMode = $env:MOCHEN_TEST_MODE
-$PreviousTestDataDir = $env:MOCHEN_TEST_DATA_DIR
-$PreviousPyCache = $env:PYTHONPYCACHEPREFIX
-if (-not $DurumOnly) {
-    $TestDataRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("mo-chen-tests-" + [guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Path $TestDataRoot -Force | Out-Null
-    $env:MOCHEN_TEST_MODE = "1"
-    $env:MOCHEN_TEST_DATA_DIR = $TestDataRoot
-    $env:PYTHONPYCACHEPREFIX = Join-Path $TestDataRoot "pycache"
-    if (-not $SkipTests) {
-        Add-Warn "Test izolasyonu isbirlikcidir: test kodu MOCHEN_TEST_MODE ve MOCHEN_TEST_DATA_DIR degiskenlerini kullanmalidir; keyfi harici yan etkiler otomatik engellenmez."
-    }
-}
-
 # ==========================================================
 # 2. LINTER VE SOZDIZIMI KONTROLU
 # ==========================================================
@@ -510,47 +507,45 @@ if (-not $DurumOnly -and -not $SkipLint) {
 # ==========================================================
 if (-not $DurumOnly -and -not $SkipTests) {
     Write-Host "`n=== 3. Test Kosumu ===" -ForegroundColor Cyan
+    $hasTests = ($TestFiles.Count -gt 0) -or (Test-Path "tests")
 
-    if ($TestFiles.Count -gt 0) {
-        foreach ($tf in $TestFiles) {
-            if (-not (Test-Path $tf)) {
-                Add-Err "Tanimli test dosyasi bulunamadi: $tf"
-                continue
-            }
-            Write-Host "Calistiriliyor: $tf"
-            & $PyExe @PyArgs $tf
-            if ($LASTEXITCODE -ne 0) {
-                Add-Err "Test basarisiz: $tf (cikis kodu: $LASTEXITCODE)"
-            } else {
-                Add-Ok "Test gecti: $tf"
-            }
-        }
-    } elseif (Test-Path "tests") {
-        & $PyExe @PyArgs -m pytest --version 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) {
-            & $PyExe @PyArgs -m pytest tests
-            if ($LASTEXITCODE -ne 0) { Add-Err "pytest basarisiz." }
-            else { Add-Ok "pytest basariyla gecti." }
-        } else {
-            & $PyExe @PyArgs -m unittest discover -s tests
-            if ($LASTEXITCODE -ne 0) { Add-Err "unittest basarisiz." }
-            else { Add-Ok "unittest basariyla gecti." }
-        }
-    } else {
+    if (-not $hasTests) {
         if ($AllowNoTests) {
             Add-Warn "TestFiles bos ve tests\ klasoru yok; test kosulmadi (-AllowNoTests ile izin verildi)."
         } else {
             Add-Err "Hic test kosulmadi (TestFiles bos ve tests\ yok). Test tanimla veya bilincli olarak -AllowNoTests kullan."
         }
+    } elseif (-not $AllowUnisolatedTests) {
+        Add-Err "Testler varsayilan olarak engellendi: izolasyon uyumu kanitlanmadi. Yalniz riski kabul eden yetkili kullanici -AllowUnisolatedTests parametresiyle acabilir."
+    } else {
+        Add-Warn "KULLANICI IZNI: Testler calistiriliyor. MOCHEN_TEST_MODE ve MOCHEN_TEST_DATA_DIR yalnizca isbirlikci izolasyon saglar; harici yan etkileri engellemez."
+        if ($TestFiles.Count -gt 0) {
+            foreach ($tf in $TestFiles) {
+                if (-not (Test-Path $tf)) {
+                    Add-Err "Tanimli test dosyasi bulunamadi: $tf"
+                    continue
+                }
+                Write-Host "Calistiriliyor: $tf"
+                & $PyExe @PyArgs $tf
+                if ($LASTEXITCODE -ne 0) {
+                    Add-Err "Test basarisiz: $tf (cikis kodu: $LASTEXITCODE)"
+                } else {
+                    Add-Ok "Test gecti: $tf"
+                }
+            }
+        } else {
+            & $PyExe @PyArgs -m pytest --version 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                & $PyExe @PyArgs -m pytest tests
+                if ($LASTEXITCODE -ne 0) { Add-Err "pytest basarisiz." }
+                else { Add-Ok "pytest basariyla gecti." }
+            } else {
+                & $PyExe @PyArgs -m unittest discover -s tests
+                if ($LASTEXITCODE -ne 0) { Add-Err "unittest basarisiz." }
+                else { Add-Ok "unittest basariyla gecti." }
+            }
+        }
     }
-}
-
-# Gecici test alani ve ortam degiskenlerini geri yukle.
-if (-not $DurumOnly) {
-    $env:MOCHEN_TEST_MODE = $PreviousTestMode
-    $env:MOCHEN_TEST_DATA_DIR = $PreviousTestDataDir
-    $env:PYTHONPYCACHEPREFIX = $PreviousPyCache
-    if ($TestDataRoot -and (Test-Path $TestDataRoot)) { Remove-Item -LiteralPath $TestDataRoot -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # ==========================================================
@@ -561,6 +556,17 @@ Write-Host "Hata sayisi : $($Errors.Count)"
 Write-Host "Uyari sayisi: $($Warnings.Count)"
 
 if ($Errors.Count -gt 0) {
-    exit 1
+    $scriptExitCode = 1
 }
-exit 0
+} finally {
+    if (-not $DurumOnly) {
+        $env:MOCHEN_TEST_MODE = $PreviousTestMode
+        $env:MOCHEN_TEST_DATA_DIR = $PreviousTestDataDir
+        $env:PYTHONPYCACHEPREFIX = $PreviousPyCache
+        if ($TestDataRoot -and (Test-Path -LiteralPath $TestDataRoot)) {
+            Remove-Item -LiteralPath $TestDataRoot -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+exit $scriptExitCode
