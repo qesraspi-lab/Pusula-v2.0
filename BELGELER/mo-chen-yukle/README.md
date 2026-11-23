@@ -10,6 +10,8 @@ MO CHEN yazılım projeleri için merkezi mühendislik anayasası, yapay zekâ s
 | `YZSS_KURALLARI.md` | Süreklilik kuralları: yetki, onay, etiketler, kimlik, sayaç, dosya biçimi, `BAŞLA`/`GÜNCELLE`/`BİRLEŞTİR`/`GERİ DÖN`/`ARŞİVLE`. |
 | `DURUM_SABLON.md` | Yeni projenin `DURUM.md` başlangıç şablonu. |
 | `check.ps1` | `DURUM.md` ve (Python projelerinde) kod doğrulaması. Testleri varsayılan olarak engeller. |
+| `validation.ps1` | `check.ps1` tarafından kullanılan tarih ve DOĞRULA kayıt doğrulama işlevleri. `check.ps1` ile birlikte kopyalanır. |
+| `tests/Test-Validation.ps1` | Tarih doğrulayıcı için bağımsız PowerShell regresyon testleri. |
 
 **Yetki zinciri:** `AI_ANAYASA.md` > `YZSS_KURALLARI.md` > projenin `DURUM.md` §7 > kod/veri. Üst belge alttakini ezer; alt belge gevşetemez.
 **Tek kaynak:** Proje durumu, kararları ve işleri için kullanıcının `DURUM.md` dosyası. Her konu yalnız bir belgede tanımlıdır.
