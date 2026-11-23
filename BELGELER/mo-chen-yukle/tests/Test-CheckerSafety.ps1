@@ -30,6 +30,9 @@ exit /b 7
     try {
         $defaultOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tempRoot 'check.ps1') -SkipLint 2>&1 | Out-String
         $defaultExitCode = $LASTEXITCODE
+        if ($defaultExitCode -eq 0) {
+            throw 'Checker returned success even though the test gate blocked execution.'
+        }
         if ($defaultOutput -notmatch 'Testler varsayilan olarak engellendi') {
             throw 'Default safety gate did not report that tests were blocked.'
         }
@@ -67,3 +70,4 @@ exit /b 7
 }
 
 Write-Host 'All checker safety integration tests passed.'
+exit 0
