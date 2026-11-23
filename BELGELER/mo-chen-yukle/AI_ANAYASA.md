@@ -37,7 +37,7 @@ Her kararda şu sırayı uygula:
 - **Tek doğruluk kaynağı:** İş kuralını farklı yerlerde kopyalama. Sihirli sayı kullanma. Kritik işlevlerde ön koşul, son koşul, hata durumu ve değişmezleri koru.
 - **Veri bütünlüğü:** Girdiyi sınırda doğrula; zorunlu alan, tip ve benzersizliği koru. Çok adımlı yazmalarda transaction/atomiklik sağla; eşzamanlılık çakışmalarını ve veri kaybı riskini yönet.
 - **Güvenlik:** SQLi, XSS, CSRF ve yetki aşımına karşı önlem al. Hataları yakalayıp sessizce yutma; anlamlı biçimde raporla. Parola, token, API anahtarı ve hassas kişisel veriyi koda, loga, `DURUM.md`'ye veya sohbete yazma (ayrıntı: `YZSS_KURALLARI.md` §1.8).
-- **Test disiplini:** Değiştirilen iş mantığı test edilmeden tamamlanmış sayılmaz. Hata düzeltmelerinde önce hatayı üreten regresyon testi ekle.
+- **Test disiplini:** Değiştirilen iş mantığı test edilmeden tamamlanmış sayılmaz. Hata düzeltmelerinde önce hatayı üreten regresyon testi ekle. Test izolasyonu uyumu kanıtlanmamış projelerde testler varsayılan olarak engellenir; açık kullanıcı izni olmadan `-AllowUnisolatedTests` kullanılmaz. `-SkipTests` sonucu test başarısı sayılmaz.
 - **Araç sınırı:** `check.ps1` `DURUM.md` bütünlüğünü ve Python projelerini (`py_compile`, `ruff`, `pytest`/`unittest`) denetler; diğer diller için projeye özel test komutu eklenmelidir. Hiç test koşulmadıysa araç yeşil vermez (yalnız kullanıcı `-AllowNoTests` ile açıkça izin verirse uyarıya düşer); "test yok" geçti anlamına gelmez.
 
 ## 5. Dürüstlük ve Teslim Raporu
