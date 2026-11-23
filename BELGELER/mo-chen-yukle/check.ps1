@@ -49,6 +49,11 @@ function Add-Ok([string]$msg) {
     Write-Host "[TAMAM] $msg" -ForegroundColor Green
 }
 
+function Test-IsoDate([string]$value) {
+    $parsedDate = [datetime]::MinValue
+    return [datetime]::TryParseExact($value, "yyyy-MM-dd", [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$parsedDate)
+}
+
 function Is-Excluded([string]$fullPath) {
     $relPath = $fullPath
     if ($fullPath.StartsWith($BaseRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -128,9 +133,15 @@ if (-not (Test-Path $DurumPath)) {
             }
             if ($tarih -notmatch "^\d{4}-\d{2}-\d{2}$") {
                 Add-Err "Tarih bicimi gecersiz ('$tarih', beklenen 'YYYY-MM-DD')."
+            } elseif (-not (Test-IsoDate $tarih)) {
+                Add-Err "Tarih takvimde bulunmuyor ('$tarih')."
             }
-            if ($headerStatus -eq "ONAYLI" -and $headerApproved -notmatch "^\d{4}-\d{2}-\d{2}$") {
-                Add-Err "ONAYLI dosyada Onay tarihi 'YYYY-MM-DD' olmalidir ('$headerApproved')."
+            if ($headerStatus -eq "ONAYLI") {
+                if ($headerApproved -notmatch "^\d{4}-\d{2}-\d{2}$") {
+                    Add-Err "ONAYLI dosyada Onay tarihi 'YYYY-MM-DD' olmalidir ('$headerApproved')."
+                } elseif (-not (Test-IsoDate $headerApproved)) {
+                    Add-Err "Onay tarihi takvimde bulunmuyor ('$headerApproved')."
+                }
             }
             if ($headerStatus -eq "TASLAK" -and $headerApproved -ne "yok") {
                 Add-Err "TASLAK dosyada Onay alani 'yok' olmalidir ('$headerApproved')."
@@ -212,10 +223,19 @@ if (-not (Test-Path $DurumPath)) {
             Add-Warn "Olasi gizli bilgi iceren satir (deger gosterilmedi): '$($line.Substring(0, [Math]::Min(30, $line.Length)))...'"
         }
 
-        # DOGRULA tarih kontrolu (tum satirlarda)
-        $rxDog = [regex]::Match($line, "$L_Dogrula`:\s*(\d{4}-\d{2}-\d{2})")
-        if ($rxDog.Success -and $todayStr -gt $rxDog.Groups[1].Value) {
-            Add-Warn "Suresi gecmis DOGRULA kaydi ($($rxDog.Groups[1].Value)): $($line.Trim())"
+        # DOĞRULA tarih kontrolu: bicim, takvim gecerliligi ve gecerlilik tarihi
+        if ([regex]::IsMatch($line, "\(\s*$L_Dogrula\b")) {
+            $rxDog = [regex]::Match($line, "\(\s*$L_Dogrula\s*:\s*([^\)]*)\)")
+            if (-not $rxDog.Success) {
+                Add-Err "DOĞRULA kaydi bicimi gecersiz: $($line.Trim())"
+            } else {
+                $dogDate = $rxDog.Groups[1].Value.Trim()
+                if (-not (Test-IsoDate $dogDate)) {
+                    Add-Err "DOĞRULA tarihi gecersiz veya takvimde yok ('$dogDate'): $($line.Trim())"
+                } elseif ($todayStr -gt $dogDate) {
+                    Add-Warn "Suresi gecmis DOĞRULA kaydi ($dogDate): $($line.Trim())"
+                }
+            }
         }
 
         if ($section -eq "KARARLAR") {
@@ -419,6 +439,17 @@ if ($Compare -ne "") {
     }
 }
 
+# Python derleme onbellegi ve test verileri icin gecici alan.
+$TestDataRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("mo-chen-tests-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $TestDataRoot -Force | Out-Null
+$PreviousTestMode = $env:MOCHEN_TEST_MODE
+$PreviousTestDataDir = $env:MOCHEN_TEST_DATA_DIR
+$PreviousPyCache = $env:PYTHONPYCACHEPREFIX
+$env:MOCHEN_TEST_MODE = "1"
+$env:MOCHEN_TEST_DATA_DIR = $TestDataRoot
+$env:PYTHONPYCACHEPREFIX = Join-Path $TestDataRoot "pycache"
+Add-Warn "Test izolasyonu isbirlikcidir: test kodu MOCHEN_TEST_MODE ve MOCHEN_TEST_DATA_DIR degiskenlerini kullanmalidir; keyfi harici yan etkiler otomatik engellenmez."
+
 # ==========================================================
 # 2. LINTER VE SOZDIZIMI KONTROLU
 # ==========================================================
@@ -508,6 +539,12 @@ if (-not $DurumOnly -and -not $SkipTests) {
         }
     }
 }
+
+# Gecici test alani ve ortam degiskenlerini geri yukle.
+$env:MOCHEN_TEST_MODE = $PreviousTestMode
+$env:MOCHEN_TEST_DATA_DIR = $PreviousTestDataDir
+$env:PYTHONPYCACHEPREFIX = $PreviousPyCache
+if (Test-Path $TestDataRoot) { Remove-Item -LiteralPath $TestDataRoot -Recurse -Force -ErrorAction SilentlyContinue }
 
 # ==========================================================
 # OZET
