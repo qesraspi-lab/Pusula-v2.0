@@ -546,6 +546,8 @@ if (-not $DurumOnly -and -not $SkipTests) {
             }
         }
     }
+} elseif (-not $DurumOnly -and $SkipTests) {
+    Add-Warn "Testler -SkipTests parametresiyle calistirilmadi; bu test basarisi anlamina gelmez."
 }
 
 # ==========================================================
