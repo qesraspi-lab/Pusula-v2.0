@@ -19,8 +19,30 @@ jobs:
   powershell-validation:
     runs-on: windows-latest
     steps:
-      - name: Check out repository
+      - name: Check out repository HEAD
         uses: actions/checkout@v4
+        with:
+          # For PRs, test the contributor's exact head commit rather than
+          # GitHub's synthetic refs/pull/<number>/merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify and report checked-out commit
+        shell: powershell
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || 'not-a-pull-request' }}
+          WORKFLOW_EVENT_SHA: ${{ github.sha }}
+          EXPECTED_CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actualCheckoutSha = (git rev-parse HEAD).Trim()
+          Write-Host "PR head SHA: $env:PR_HEAD_SHA"
+          Write-Host "Workflow event SHA: $env:WORKFLOW_EVENT_SHA"
+          Write-Host "Expected checkout SHA: $env:EXPECTED_CHECKOUT_SHA"
+          Write-Host "Actual checkout SHA: $actualCheckoutSha"
+          if ($actualCheckoutSha -ne $env:EXPECTED_CHECKOUT_SHA) {
+            throw "Checkout SHA mismatch. Expected $env:EXPECTED_CHECKOUT_SHA but got $actualCheckoutSha."
+          }
+          Write-Host '[PASS] Checked-out commit exactly matches expected SHA.'
 
       - name: Parse PowerShell scripts
         shell: powershell
