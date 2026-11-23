@@ -31,7 +31,8 @@ function Get-DogrulaRecordStatus {
     )
 
     $labelPattern = [regex]::Escape($Label)
-    $tagMatch = [regex]::Match($Line, "\\(\\s*$labelPattern\\b")
+    $tagPattern = '\\(\\s*' + $labelPattern + '\\b'
+    $tagMatch = [regex]::Match($Line, $tagPattern)
     if (-not $tagMatch.Success) {
         return [pscustomobject]@{
             Found = $false
@@ -40,10 +41,8 @@ function Get-DogrulaRecordStatus {
         }
     }
 
-    $recordMatch = [regex]::Match(
-        $Line.Substring($tagMatch.Index),
-        "^\\(\\s*$labelPattern\\s*:\\s*([^\\)]*)\\)"
-    )
+    $recordPattern = '^\\(\\s*' + $labelPattern + '\\s*:\\s*([^\\)]*)\\)'
+    $recordMatch = [regex]::Match($Line.Substring($tagMatch.Index), $recordPattern)
 
     if (-not $recordMatch.Success) {
         return [pscustomobject]@{
