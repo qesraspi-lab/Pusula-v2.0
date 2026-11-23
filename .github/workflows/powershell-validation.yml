@@ -29,7 +29,8 @@ jobs:
           $files = @(
             'BELGELER/mo-chen-yukle/check.ps1',
             'BELGELER/mo-chen-yukle/validation.ps1',
-            'BELGELER/mo-chen-yukle/tests/Test-Validation.ps1'
+            'BELGELER/mo-chen-yukle/tests/Test-Validation.ps1',
+            'BELGELER/mo-chen-yukle/tests/Test-CheckerSafety.ps1'
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -49,3 +50,7 @@ jobs:
       - name: Run date validation regression tests
         shell: powershell
         run: .\BELGELER\mo-chen-yukle\tests\Test-Validation.ps1
+
+      - name: Run checker safety integration tests
+        shell: powershell
+        run: .\BELGELER\mo-chen-yukle\tests\Test-CheckerSafety.ps1
