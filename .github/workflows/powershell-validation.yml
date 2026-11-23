@@ -1,0 +1,51 @@
+name: PowerShell validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'BELGELER/mo-chen-yukle/**'
+      - '.github/workflows/powershell-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'BELGELER/mo-chen-yukle/**'
+      - '.github/workflows/powershell-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  powershell-validation:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Parse PowerShell scripts
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'BELGELER/mo-chen-yukle/check.ps1',
+            'BELGELER/mo-chen-yukle/validation.ps1',
+            'BELGELER/mo-chen-yukle/tests/Test-Validation.ps1'
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file),
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw "PowerShell parse failed: $file"
+            }
+            Write-Host "[PASS] PowerShell syntax: $file"
+          }
+
+      - name: Run date validation regression tests
+        shell: powershell
+        run: .\BELGELER\mo-chen-yukle\tests\Test-Validation.ps1
