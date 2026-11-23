@@ -30,8 +30,11 @@ MO CHEN yazılım projeleri için merkezi mühendislik anayasası, yapay zekâ s
 ```
 
 ## Yeni bir yapay zekâya devretme
-Sohbete şu üç dosyayı ekle: `AI_ANAYASA.md`, `YZSS_KURALLARI.md` ve projenin `DURUM.md` dosyası. Ardından `BAŞLA` yaz. Kod gerekiyorsa ilgili dosyaları, son test çıktısını ve commit bilgisini de ver; `DURUM.md` kodun kendisini taşımaz.
-İsteğe bağlı: mesajına `Bugün: YYYY-MM-DD` ekle; sistem saati olmayan sohbet modellerinde de `(DOĞRULA: ...)` tarih denetimi çalışır (`YZSS_KURALLARI.md` §4).
+Sohbete `AI_ANAYASA.md`, `YZSS_KURALLARI.md` ve ilgili projenin güncel `DURUM.md` dosyasını ekle. Ardından `BAŞLA` yaz. Kod gerekiyorsa ilgili dosyaları, son test çıktısını ve commit bilgisini de ver; `DURUM.md` kodun kendisini taşımaz.
+
+**Protokol statüsü:** `YZSS_KURALLARI.md` başlığındaki sürüm `taslak` ise kullanıcı onayı beklemektedir. Bu belgeyi onaylı standart gibi sunma; yalnızca kullanıcı bu taslakla devam etmeyi açıkça kabul ettiği oturumda kullan ve statüsünü `ONAYLI` olarak değiştirme.
+
+İsteğe bağlı: mesajına `Bugün: YYYY-AA-GG` ekle. `check.ps1`, `(DOĞRULA: YYYY-AA-GG)` tarihlerini gerçek takvim tarihi olarak doğrular; biçimi bozuk veya imkânsız tarihleri hata sayar. Süresi geçmiş tarihler uyarı üretir.
 
 ## Onay
 `ONAYLI` yapmak yalnız kullanıcının işidir (başlığı kendi eliyle değiştirmesi veya kendi commit/etiketi). Yapay zekâ ve doğrulama araçları onay üretmez.
