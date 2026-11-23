@@ -440,15 +440,20 @@ if ($Compare -ne "") {
 }
 
 # Python derleme onbellegi ve test verileri icin gecici alan.
-$TestDataRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("mo-chen-tests-" + [guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $TestDataRoot -Force | Out-Null
+$TestDataRoot = $null
 $PreviousTestMode = $env:MOCHEN_TEST_MODE
 $PreviousTestDataDir = $env:MOCHEN_TEST_DATA_DIR
 $PreviousPyCache = $env:PYTHONPYCACHEPREFIX
-$env:MOCHEN_TEST_MODE = "1"
-$env:MOCHEN_TEST_DATA_DIR = $TestDataRoot
-$env:PYTHONPYCACHEPREFIX = Join-Path $TestDataRoot "pycache"
-Add-Warn "Test izolasyonu isbirlikcidir: test kodu MOCHEN_TEST_MODE ve MOCHEN_TEST_DATA_DIR degiskenlerini kullanmalidir; keyfi harici yan etkiler otomatik engellenmez."
+if (-not $DurumOnly) {
+    $TestDataRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("mo-chen-tests-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $TestDataRoot -Force | Out-Null
+    $env:MOCHEN_TEST_MODE = "1"
+    $env:MOCHEN_TEST_DATA_DIR = $TestDataRoot
+    $env:PYTHONPYCACHEPREFIX = Join-Path $TestDataRoot "pycache"
+    if (-not $SkipTests) {
+        Add-Warn "Test izolasyonu isbirlikcidir: test kodu MOCHEN_TEST_MODE ve MOCHEN_TEST_DATA_DIR degiskenlerini kullanmalidir; keyfi harici yan etkiler otomatik engellenmez."
+    }
+}
 
 # ==========================================================
 # 2. LINTER VE SOZDIZIMI KONTROLU
@@ -541,10 +546,12 @@ if (-not $DurumOnly -and -not $SkipTests) {
 }
 
 # Gecici test alani ve ortam degiskenlerini geri yukle.
-$env:MOCHEN_TEST_MODE = $PreviousTestMode
-$env:MOCHEN_TEST_DATA_DIR = $PreviousTestDataDir
-$env:PYTHONPYCACHEPREFIX = $PreviousPyCache
-if (Test-Path $TestDataRoot) { Remove-Item -LiteralPath $TestDataRoot -Recurse -Force -ErrorAction SilentlyContinue }
+if (-not $DurumOnly) {
+    $env:MOCHEN_TEST_MODE = $PreviousTestMode
+    $env:MOCHEN_TEST_DATA_DIR = $PreviousTestDataDir
+    $env:PYTHONPYCACHEPREFIX = $PreviousPyCache
+    if ($TestDataRoot -and (Test-Path $TestDataRoot)) { Remove-Item -LiteralPath $TestDataRoot -Recurse -Force -ErrorAction SilentlyContinue }
+}
 
 # ==========================================================
 # OZET
