@@ -50,6 +50,8 @@ Sohbete `AI_ANAYASA.md`, `YZSS_KURALLARI.md` ve ilgili projenin güncel `DURUM.m
 ## Önerilen depo düzeni
 Bu depo standardın kendisidir; bir projenin canlı durumu burada durmaz. `check.ps1` çalıştığı dizindeki `DURUM.md`'yi denetler; örnek klasördeki dosyayı denetlemek için `check.ps1`'i o klasöre kopyalayıp orada çalıştır. DersPlan APEX gibi proje durumları `examples/<proje>/DURUM.md` altında örnek olarak veya kendi proje depolarında tutulur.
 
+**Bu paket içindeki `DURUM.md` notu:** Dosya, DersPlan APEX'e ait gerçek proje geçmişi ve durum içeriği barındıran aktarılmış bir kayıttır; merkezi standardın güncel/otoritatif proje durumu olarak kullanılmamalıdır. Kayıt, geçmişin kaybolmaması için bu pakette korunmuştur. Güncel DersPlan APEX durumu için projenin kendi deposundaki `DURUM.md` esas alınmalıdır; bu kaynak henüz bu standart deposunda doğrulanmamıştır.
+
 ## Açık kararlar
 - Arşiv `DURUM.md` içinde kalsın mı, yoksa bağlam yükünü azaltmak için ayrı `DURUM_ARSIV.md` dosyasına mı taşınsın? (Şimdilik dosya içi.)
 - `DENETLE` yayın eşiği 85 olarak varsayıldı; değiştirmek kullanıcı kararıdır.
