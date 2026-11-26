@@ -21,9 +21,6 @@
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
     "vite-plugin-singlefile": "^2.0.2",
-    "vitest": "^4.1.12"
-  },
-  "overrides": {
-    "tinypool": "^2.1.2"
+    "vitest": "4.1.12"
   }
 }
