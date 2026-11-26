@@ -1,0 +1,43 @@
+name: Pusula app validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Pusula v2.0/**'
+      - '.github/workflows/pusula-app-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Pusula v2.0/**'
+      - '.github/workflows/pusula-app-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  app-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Pusula v2.0
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Pusula v2.0/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production app
+        run: npm run build
