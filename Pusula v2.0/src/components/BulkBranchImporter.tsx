@@ -177,7 +177,7 @@ export const BulkBranchImporter: React.FC<Props> = ({
 
   const selectedClearSubject = uniqueSubjects.includes(clearSubject) ? clearSubject : uniqueSubjects[0] || "";
 
-  const handleClearSubject = () => {
+  const handleClearSubject = async () => {
     if (!selectedClearSubject) return;
     if (confirmClearSubject !== selectedClearSubject) {
       setConfirmClearSubject(selectedClearSubject);
@@ -194,12 +194,23 @@ export const BulkBranchImporter: React.FC<Props> = ({
       return;
     }
 
-    void shareOrDownloadBlob(
-      new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" }),
-      "kazanim_defteri_silme_oncesi_yedek.json"
-    );
+    try {
+      const backupCompleted = await shareOrDownloadBlob(
+        new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" }),
+        "kazanim_defteri_silme_oncesi_yedek.json",
+        onNotify
+      );
+      if (!backupCompleted) {
+        onNotify("Yedekleme iptal edildi; kazanımlar değiştirilmedi.");
+        return;
+      }
+    } catch {
+      onNotify("Yedekleme başarısız oldu; kazanımlar değiştirilmedi. Yeniden deneyebilirsin.");
+      return;
+    }
+
     onUpdateState(result.nextState, `${selectedClearSubject} kazanımları sıfırlandı`);
-    onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; işlem öncesi JSON yedeği indirildi.`);
+    onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; işlem öncesi yedekleme tamamlandı.`);
   };
 
   return (

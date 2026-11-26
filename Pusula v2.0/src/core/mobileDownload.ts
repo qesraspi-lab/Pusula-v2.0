@@ -10,7 +10,7 @@ export async function shareOrDownloadBlob(
   blob: Blob,
   filename: string,
   onNotify?: (msg: string) => void
-): Promise<void> {
+): Promise<boolean> {
   if (isMobileOrTablet() && typeof File !== "undefined" && typeof navigator.share === "function") {
     try {
       const file = new File([blob], filename, {
@@ -19,12 +19,13 @@ export async function shareOrDownloadBlob(
       if (!navigator.canShare || navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: filename });
         onNotify?.("Dosya paylaşıldı / kaydedildi.");
-        return;
+        return true;
       }
     } catch (err) {
       if (err && typeof err === "object" && "name" in err && (err as { name: string }).name === "AbortError") {
-        return;
+        return false;
       }
+      // Diğer paylaşım hatalarında aşağıdaki indirme yedeği denenir.
     }
   }
 
@@ -43,4 +44,5 @@ export async function shareOrDownloadBlob(
       // yoksay
     }
   }, 60000);
+  return true;
 }
