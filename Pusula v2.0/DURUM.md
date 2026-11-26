@@ -1,7 +1,6 @@
 # Kazanım Defteri · Pusula
 YZSS: 1.2 | Sürüm: v011 | Durum: TASLAK | Taban: v010 | Tarih: 2026-11-26 | Kaynak: PR #1 HEAD + GitHub Actions Run #33 | Onay: yok
 Kayıtlar: KESİN=0 | DOĞRULANDI=12 | VARSAYIM=6 | DENENECEK=3 | İPTAL=0 | AÇIK=6 | TAMAM=8 | ARŞİV=0
-Kayıtlar: KESİN=0 | DOĞRULANDI=12 | VARSAYIM=6 | DENENECEK=3 | İPTAL=0 | AÇIK=4 | TAMAM=8 | ARŞİV=0
 
 ## 0. Kısa kapsül
 Amaç: İlkokul (1–4), Ortaokul (5–8) ve Ortaöğretim/Lise (9–12) öğretmenleri için çevrimdışı haftalık ders kazanımı takip, çoklu şube plan dağıtımı ve çıktı alma uygulaması. · Aşama: Pusula v3.0 uygulama doğrulaması sürüyor. PR #1 HEAD `62c721c6656ef5280666145e01b81ede00a86e01` için GitHub Actions Run #33 başarılı: 26/26 birim testi, TypeScript kontrolü, üretim derlemesi, PowerShell doğrulamaları ve CI tarafından oluşturulan bağımlılık ağacında 0 açık güvenlik bulgusu. · Önemli sınırlama: Run #33, commit edilmiş `package-lock.json` dosyasını doğrulamadı; workflow dosyayı silip geçici olarak yeniden oluşturdu. Bu nedenle AÇ-012 açık kalır. · Sıradaki işler: AÇ-012 kilit dosyasını manifest ile eşitlemek; AÇ-013 doğrulama kaydını bağımsız denetime sunmak. · Kritik kararlar: K-001..K-021 · Durum ve onay: Bu belge TASLAK; kullanıcı onayı yok.
@@ -59,7 +58,7 @@ Dil Türkçe. v2.0 final dosyasının minified `<script type="module">` bloğunu
 - v009: 1–4. Vites Ferrari paketi (`13/13` test, `403.11 kB`) ve `memedibey/pusula-v3` ilk `git push` (`edb7e8f`).
 - v010: Android çevrimdışı PWA (`manifest.webmanifest`, `sw.js`, 192/512 ikonlar) ve GitHub Actions otomatik GitHub Pages yayını (`K-021`).
 
-=== DURUM SONU v010 ===
+=== DURUM SONU v011 TASLAK ===
 
 ## 9. PR #1 doğrulama kaydı — v011 TASLAK (2026-11-26)
 
