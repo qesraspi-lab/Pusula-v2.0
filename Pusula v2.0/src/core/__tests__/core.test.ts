@@ -5,7 +5,7 @@ import { parsePlainTextPlan } from "../docxXlsxParser";
 import { getKademeSubjects } from "../mebCatalog";
 import { splitOutcomeCode } from "../mebPalette";
 import { buildWeeklyDocxBlob, buildWeeklyXlsxBlob } from "../richExports";
-import { groupTimetableLessons, makeCellKey, migrateV2ToV3, getTeachingWeeks, sanitizeOutcomeText } from "../schema";
+import { clearSubjectOutcomes, groupTimetableLessons, makeCellKey, migrateV2ToV3, getTeachingWeeks, sanitizeOutcomeText } from "../schema";
 import { createDefaultStateV3 } from "../storage";
 import { decodeSyncCode, encodeSyncCode } from "../syncEngine";
 
@@ -34,6 +34,49 @@ describe("Pusula v3.0 Çekirdek Motoru", () => {
     expect(v3!.outcomes["1|0|0"]).toBe("T.4.1.1. Okur.");
     expect(v3!.outcomes["1|0|1"]).toBe("M.4.1.1.1. 4, 5 ve 6 basamaklı doğal sayıları okur ve yazar.");
     expect(sanitizeOutcomeText("Sayıları okur; karşılaştırır.")).toBe("Sayıları okur; karşılaştırır.");
+  });
+
+  it("tek dersin kazanımlarını sıfırlarken diğer derslerin verilerini korur", () => {
+    const st = createDefaultStateV3();
+    st.timetable = [
+      [{ subject: "Türkçe" }, { subject: "Matematik" }, null, null, null, null],
+      [{ subject: "Türkçe" }, null, null, null, null, null],
+      [null, null, null, null, null, null],
+      [null, null, null, null, null, null],
+      [null, null, null, null, null, null]
+    ];
+    st.outcomes = {
+      "1|0|0": "Türkçe kazanımı",
+      "1|0|1": "Matematik kazanımı",
+      "2|1|0": "Başka hafta Türkçe kazanımı",
+      "3|4|0": "Eşleşmeyen eski kayıt"
+    };
+    st.outcomeUpdatedAt = {
+      "1|0|0": 100,
+      "1|0|1": 200,
+      "2|1|0": 300,
+      "3|4|0": 400
+    };
+
+    const result = clearSubjectOutcomes(st, "türkçe");
+
+    expect(result.removedCount).toBe(2);
+    expect(result.nextState.outcomes).toEqual({
+      "1|0|1": "Matematik kazanımı",
+      "3|4|0": "Eşleşmeyen eski kayıt"
+    });
+    expect(result.nextState.outcomeUpdatedAt).toEqual({
+      "1|0|1": 200,
+      "3|4|0": 400
+    });
+    expect(st.outcomes["1|0|0"]).toBe("Türkçe kazanımı");
+  });
+
+  it("seçilen derste kayıt yoksa mevcut durumu değiştirmez", () => {
+    const st = createDefaultStateV3();
+    const result = clearSubjectOutcomes(st, "Türkçe");
+    expect(result.removedCount).toBe(0);
+    expect(result.nextState).toBe(st);
   });
 
   it("CSV ve noktalı virgüllü plan satırlarından tarih/ders/saat öneklerini ayıklayıp yalnız kazanımı alır", () => {

@@ -4,7 +4,7 @@ import { ParsedPlanResult, parseDocxPlan, parsePdfPlan, parsePlainTextPlan, pars
 import { shareOrDownloadBlob } from "../core/mobileDownload";
 import { parseBackupJson } from "../core/officialExport";
 import { buildWeeklyXlsxBlob } from "../core/richExports";
-import { PusulaStateV3, groupTimetableLessons, getTeachingWeeks, makeCellKey } from "../core/schema";
+import { PusulaStateV3, clearSubjectOutcomes, groupTimetableLessons, getTeachingWeeks, makeCellKey } from "../core/schema";
 import { SyncMergeAnalysis, analyzeSyncMerge, applySyncMerge, decodeSyncCode, encodeSyncCode } from "../core/syncEngine";
 
 interface Props {
@@ -53,7 +53,8 @@ export const BulkBranchImporter: React.FC<Props> = ({
   const [dragOver, setDragOver] = useState(false);
   const [syncInput, setSyncInput] = useState("");
   const [syncModal, setSyncModal] = useState<{ incoming: PusulaStateV3; analysis: SyncMergeAnalysis; source: string } | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearSubject, setClearSubject] = useState("");
+  const [confirmClearSubject, setConfirmClearSubject] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
@@ -172,6 +173,33 @@ export const BulkBranchImporter: React.FC<Props> = ({
     onUpdateState(res.nextState, `${effectiveSubject} planı dağıtıldı (${res.writtenCells} hücre)`);
     onNotify(`${effectiveSubject}: ${Object.keys(weeklyOutcomes).length} haftada ${res.writtenCells} ders hücresine dengeli yazıldı.`);
     setParsed(null);
+  };
+
+  const selectedClearSubject = uniqueSubjects.includes(clearSubject) ? clearSubject : uniqueSubjects[0] || "";
+
+  const handleClearSubject = () => {
+    if (!selectedClearSubject) return;
+    if (confirmClearSubject !== selectedClearSubject) {
+      setConfirmClearSubject(selectedClearSubject);
+      window.setTimeout(() => {
+        setConfirmClearSubject((current) => current === selectedClearSubject ? null : current);
+      }, 5000);
+      return;
+    }
+
+    setConfirmClearSubject(null);
+    const result = clearSubjectOutcomes(state, selectedClearSubject);
+    if (result.removedCount === 0) {
+      onNotify(`${selectedClearSubject} dersinde sıfırlanacak kazanım kaydı bulunamadı.`);
+      return;
+    }
+
+    void shareOrDownloadBlob(
+      new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" }),
+      "kazanim_defteri_silme_oncesi_yedek.json"
+    );
+    onUpdateState(result.nextState, `${selectedClearSubject} kazanımları sıfırlandı`);
+    onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; işlem öncesi JSON yedeği indirildi.`);
   };
 
   return (
@@ -305,15 +333,32 @@ export const BulkBranchImporter: React.FC<Props> = ({
               });
               setRawText(rows.join("\n")); setActiveTab("text"); onNotify(`${rows.length} kazanım metne getirildi.`);
             }} className="kd-btn text-xs">Tüm kazanımları metne dök</button>
-            <button type="button" onClick={() => {
-              if (!confirmClear) { setConfirmClear(true); window.setTimeout(() => setConfirmClear(false), 4000); return; }
-              setConfirmClear(false);
-              void shareOrDownloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" }), "kazanim_defteri_silme_oncesi_yedek.json");
-              onUpdateState({ ...state, outcomes: {}, outcomeUpdatedAt: {}, updatedAt: Date.now() }, "Tüm kazanımlar temizlendi");
-              onNotify("Tüm kazanımlar temizlendi (önce JSON yedek indirildi).");
-            }} className="kd-btn text-xs" style={{ color: "var(--margin)" }}>
-              {confirmClear ? "Emin misin? Önce yedek alınıp silinecek — Tekrar tıkla" : "Tüm kazanımları güvenle sil"}
-            </button>
+            <div className="flex w-full flex-col gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+              <label htmlFor="clear-subject-outcomes" className="text-xs font-bold text-[var(--muted)]">Sıfırlanacak ders</label>
+              <select
+                id="clear-subject-outcomes"
+                value={selectedClearSubject}
+                onChange={(e) => { setClearSubject(e.target.value); setConfirmClearSubject(null); }}
+                disabled={uniqueSubjects.length === 0}
+                className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold"
+              >
+                {uniqueSubjects.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+              </select>
+              <button
+                type="button"
+                disabled={!selectedClearSubject}
+                onClick={handleClearSubject}
+                className="kd-btn w-full text-xs"
+                style={{ color: "var(--margin)" }}
+              >
+                {confirmClearSubject === selectedClearSubject
+                  ? `Emin misin? Yalnız ${selectedClearSubject} kazanımları sıfırlanacak — tekrar tıkla`
+                  : `${selectedClearSubject || "Seçili ders"} kazanımlarını sıfırla`}
+              </button>
+              <p className="m-0 text-[11px] leading-relaxed text-[var(--muted)]">
+                İşlem yalnızca seçilen dersin kazanımlarını temizler. Diğer dersler korunur. Önce mevcut verilerin JSON yedeği indirilir.
+              </p>
+            </div>
           </div>
         </div>
       )}
