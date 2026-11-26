@@ -5,6 +5,7 @@ import { shareOrDownloadBlob } from "../core/mobileDownload";
 import { parseBackupJson } from "../core/officialExport";
 import { buildWeeklyXlsxBlob } from "../core/richExports";
 import { PusulaStateV3, clearSubjectOutcomes, groupTimetableLessons, getTeachingWeeks, makeCellKey } from "../core/schema";
+import { backupAndResetSubject, confirmDownloadedSubjectBackup, PendingSubjectBackup } from "../core/subjectReset";
 import { SyncMergeAnalysis, analyzeSyncMerge, applySyncMerge, decodeSyncCode, encodeSyncCode } from "../core/syncEngine";
 
 interface Props {
@@ -55,10 +56,12 @@ export const BulkBranchImporter: React.FC<Props> = ({
   const [syncModal, setSyncModal] = useState<{ incoming: PusulaStateV3; analysis: SyncMergeAnalysis; source: string } | null>(null);
   const [clearSubject, setClearSubject] = useState("");
   const [confirmClearSubject, setConfirmClearSubject] = useState<string | null>(null);
-  const [confirmDownloadedBackupSubject, setConfirmDownloadedBackupSubject] = useState<string | null>(null);
+  const [confirmDownloadedBackupSubject, setConfirmDownloadedBackupSubject] = useState<PendingSubjectBackup | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
 
   const totalWeeks = getTeachingWeeks(state);
   const effectiveSubject =
@@ -180,17 +183,31 @@ export const BulkBranchImporter: React.FC<Props> = ({
 
   const handleClearSubject = async () => {
     if (!selectedClearSubject) return;
-    if (confirmDownloadedBackupSubject === selectedClearSubject) {
+
+    if (confirmDownloadedBackupSubject?.subject === selectedClearSubject) {
+      const pending = confirmDownloadedBackupSubject;
       setConfirmDownloadedBackupSubject(null);
-      const result = clearSubjectOutcomes(state, selectedClearSubject);
-      if (result.removedCount === 0) {
+      const result = confirmDownloadedSubjectBackup(
+        pending,
+        latestStateRef.current,
+        selectedClearSubject,
+        (nextState) => onUpdateState(nextState, `${selectedClearSubject} kazanımları sıfırlandı`)
+      );
+      if (result.status === "stale") {
+        setConfirmClearSubject(selectedClearSubject);
+        onNotify("Yedek alındıktan sonra veriler değişti. Eski yedekle sıfırlama yapılmadı; güncel veriler için yeniden yedek al.");
+        return;
+      }
+      if (result.status === "empty") {
         onNotify(`${selectedClearSubject} dersinde sıfırlanacak kazanım kaydı bulunamadı.`);
         return;
       }
-      onUpdateState(result.nextState, `${selectedClearSubject} kazanımları sıfırlandı`);
-      onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. İndirilen yedek onaylandı; diğer dersler korundu.`);
+      if (result.status === "reset") {
+        onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. İndirilen yedek aynı veri durumuna aitti; diğer dersler korundu.`);
+      }
       return;
     }
+
     if (confirmClearSubject !== selectedClearSubject) {
       setConfirmClearSubject(selectedClearSubject);
       window.setTimeout(() => {
@@ -200,34 +217,40 @@ export const BulkBranchImporter: React.FC<Props> = ({
     }
 
     setConfirmClearSubject(null);
-    const result = clearSubjectOutcomes(state, selectedClearSubject);
-    if (result.removedCount === 0) {
-      onNotify(`${selectedClearSubject} dersinde sıfırlanacak kazanım kaydı bulunamadı.`);
-      return;
-    }
-
     try {
-      const backupResult = await shareOrDownloadBlob(
-        new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" }),
-        "kazanim_defteri_silme_oncesi_yedek.json",
-        onNotify
+      const result = await backupAndResetSubject(
+        state,
+        selectedClearSubject,
+        (blob) => shareOrDownloadBlob(
+          blob,
+          "kazanim_defteri_silme_oncesi_yedek.json",
+          onNotify
+        ),
+        () => latestStateRef.current,
+        (nextState) => onUpdateState(nextState, `${selectedClearSubject} kazanımları sıfırlandı`)
       );
-      if (backupResult === "cancelled") {
+
+      if (result.status === "cancelled") {
         onNotify("Yedekleme iptal edildi; kazanımlar değiştirilmedi.");
         return;
       }
-      if (backupResult === "download-started") {
-        setConfirmDownloadedBackupSubject(selectedClearSubject);
-        onNotify("Yedek dosyasının indirildiğini kontrol et. Sıfırlamayı tamamlamak için aynı düğmeye tekrar basıp onay ver.");
+      if (result.status === "download-started") {
+        setConfirmDownloadedBackupSubject(result.pending);
+        onNotify("Yedek dosyasının indirildiğini kontrol et. Sıfırlamayı tamamlamak için aynı düğmeye tekrar bas. Bu sırada veriler değişirse eski yedek geçersiz sayılacak.");
         return;
       }
+      if (result.status === "stale") {
+        onNotify("Yedekleme sırasında veriler değişti. Hiçbir kazanım sıfırlanmadı; güncel veriler için yeniden yedek al.");
+        return;
+      }
+      if (result.status === "empty") {
+        onNotify(`${selectedClearSubject} dersinde sıfırlanacak kazanım kaydı bulunamadı.`);
+        return;
+      }
+      onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; yedeklenen veriyle güncel veri eşleşti.`);
     } catch {
       onNotify("Yedekleme başarısız oldu; kazanımlar değiştirilmedi. Yeniden deneyebilirsin.");
-      return;
     }
-
-    onUpdateState(result.nextState, `${selectedClearSubject} kazanımları sıfırlandı`);
-    onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; yedekleme tamamlandı.`);
   };
   return (
     <div className="flex flex-col gap-3">
@@ -378,7 +401,7 @@ export const BulkBranchImporter: React.FC<Props> = ({
                 className="kd-btn w-full text-xs"
                 style={{ color: "var(--margin)" }}
               >
-                {confirmDownloadedBackupSubject === selectedClearSubject
+                {confirmDownloadedBackupSubject?.subject === selectedClearSubject
                   ? `Yedek dosyasını indirdiğini onayla ve ${selectedClearSubject} kazanımlarını sıfırla`
                   : confirmClearSubject === selectedClearSubject
                     ? `Emin misin? Yalnız ${selectedClearSubject} kazanımları sıfırlanacak — tekrar tıkla`
