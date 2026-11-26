@@ -102,9 +102,8 @@ jobs:
       - name: Install dependencies
         id: install-dependencies
         run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci
+          git diff --exit-code -- package-lock.json
 
       - name: Run unit tests
         run: npm test
