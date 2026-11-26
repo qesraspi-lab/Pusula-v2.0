@@ -248,6 +248,7 @@ export const BulkBranchImporter: React.FC<Props> = ({
         onNotify(`${selectedClearSubject} dersinde sıfırlanacak kazanım kaydı bulunamadı.`);
         return;
       }
+      if (result.status !== "reset") return;
       onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; yedeklenen veriyle güncel veri eşleşti.`);
     } catch {
       onNotify("Yedekleme başarısız oldu; kazanımlar değiştirilmedi. Yeniden deneyebilirsin.");
