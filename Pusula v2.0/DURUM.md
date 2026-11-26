@@ -1,9 +1,10 @@
 # Kazanım Defteri · Pusula
-YZSS: 1.2 | Sürüm: v010 | Durum: TASLAK | Taban: v009 | Tarih: 2026-11-18 | Kaynak: Gemini | Onay: yok
+YZSS: 1.2 | Sürüm: v011 | Durum: TASLAK | Taban: v010 | Tarih: 2026-11-26 | Kaynak: PR #1 HEAD + GitHub Actions Run #33 | Onay: yok
+Kayıtlar: KESİN=0 | DOĞRULANDI=12 | VARSAYIM=6 | DENENECEK=3 | İPTAL=0 | AÇIK=6 | TAMAM=8 | ARŞİV=0
 Kayıtlar: KESİN=0 | DOĞRULANDI=12 | VARSAYIM=6 | DENENECEK=3 | İPTAL=0 | AÇIK=4 | TAMAM=8 | ARŞİV=0
 
 ## 0. Kısa kapsül
-Amaç: İlkokul (1–4), Ortaokul (5–8) ve Ortaöğretim/Lise (9–12) öğretmenleri için tek dosyalık çevrimdışı haftalık ders kazanımı takip, çoklu şube plan dağıtım ve çıktı alma uygulaması (v2.0 İlkokul Final + Pusula v3.0). · Aşama: `Pusula v3.0` 1–4. Vites tamamlandı (`13/13` test, `403.11 kB`) + Android PWA & GitHub Pages yayın paketi eklendi (`K-021`) · Son yapılan: `public/` (ikonlar, `manifest.webmanifest`, `sw.js`) ve `.github/workflows/deploy.yml` eklenip `DURUM.md` (v010) ve `DEVIR_PAKETI.txt` güncellendi · Sıradaki ilk iş: GitHub repo ayarından `Pages → Source: GitHub Actions` seçip Android Chrome'da `https://memedibey.github.io/pusula-v3/` adresini ana ekrana kurmak (`AÇ-004`) · Kritik kararlar: K-001..K-021 · Dikkat: PowerShell'de `npm` yerine `npm.cmd` kullanılmaktadır.
+Amaç: İlkokul (1–4), Ortaokul (5–8) ve Ortaöğretim/Lise (9–12) öğretmenleri için çevrimdışı haftalık ders kazanımı takip, çoklu şube plan dağıtımı ve çıktı alma uygulaması. · Aşama: Pusula v3.0 uygulama doğrulaması sürüyor. PR #1 HEAD `62c721c6656ef5280666145e01b81ede00a86e01` için GitHub Actions Run #33 başarılı: 26/26 birim testi, TypeScript kontrolü, üretim derlemesi, PowerShell doğrulamaları ve CI tarafından oluşturulan bağımlılık ağacında 0 açık güvenlik bulgusu. · Önemli sınırlama: Run #33, commit edilmiş `package-lock.json` dosyasını doğrulamadı; workflow dosyayı silip geçici olarak yeniden oluşturdu. Bu nedenle AÇ-012 açık kalır. · Sıradaki işler: AÇ-012 kilit dosyasını manifest ile eşitlemek; AÇ-013 doğrulama kaydını bağımsız denetime sunmak. · Kritik kararlar: K-001..K-021 · Durum ve onay: Bu belge TASLAK; kullanıcı onayı yok.
 
 ## 1. Proje Özeti
 - **Kararlı İlkokul Sürümü (`v2.0 Final`):** `kazanim-defteri-pusula-v2.0-final.html` (1–4. sınıf, tek dosya).
@@ -45,6 +46,8 @@ K-021 | [DENENECEK] | (KAYNAK: Android PWA + GitHub Pages kurulum betiği) | `pu
 - [ ] AÇ-002: `kazanim-defteri-pusula-v2.0-final.html` dosyasının Gizli Sekmede test edilip doğrulanması (isteğe bağlı arşiv doğrulaması).
 - [ ] AÇ-003: `dist\index.html` canlı tarayıcı testi.
 - [ ] AÇ-004: GitHub'da `memedibey/pusula-v3 → Settings → Pages → Source: GitHub Actions` seçilip `https://memedibey.github.io/pusula-v3/` adresinin Android Chrome'dan ana ekrana kurulması ve çevrimdışı test edilmesi.
+- [ ] AÇ-012: `Pusula v2.0/package.json` ile commit edilmiş `package-lock.json` eşitlenmeli; workflow kilit dosyasını silip yeniden üretmemeli, doğrudan `npm ci` ile commit edilmiş dosyayı doğrulamalı. Temiz kurulum, testler, build ve iki audit yeniden çalıştırılmalı.
+- [ ] AÇ-013: Bu v011 taslak doğrulama kaydı CODEX-AUDITOR tarafından güncel PR HEAD üzerinde bağımsız incelenmeli; kullanıcı onayı gelene kadar TASLAK/Onay: yok korunmalı.
 
 ## 6. Tamamlanan İşler
 - [x] TAM-001..TAM-008: Kurulum, MEB takvimi, HarmonyOS arayüzü, Faz 5, 4 tatil haftası, kazanım temizliği, kademe ders havuzu ve 1–4. Vites Ferrari paketi.
@@ -57,3 +60,19 @@ Dil Türkçe. v2.0 final dosyasının minified `<script type="module">` bloğunu
 - v010: Android çevrimdışı PWA (`manifest.webmanifest`, `sw.js`, 192/512 ikonlar) ve GitHub Actions otomatik GitHub Pages yayını (`K-021`).
 
 === DURUM SONU v010 ===
+
+## 9. PR #1 doğrulama kaydı — v011 TASLAK (2026-11-26)
+
+- **Depo / PR:** `qesraspi-lab/Pusula-v2.0`, [PR #1 — Audit fixes](https://github.com/qesraspi-lab/Pusula-v2.0/pull/1)
+- **Dal:** `fix/audit-findings-2026-11`; hedef dal: `main`.
+- **Taban SHA:** `3efcc6edfa115c09e3a1cdcb96fd0d663655ce1e`.
+- **Run #33:** [GitHub Actions](https://github.com/qesraspi-lab/Pusula-v2.0/actions/runs/45871932384) — commit SHA: `62c721c6656ef5280666145e01b81ede00a86e01`.
+- **Checkout kanıtı:** PR HEAD ve beklenen checkout SHA `62c721c6656ef5280666145e01b81ede00a86e01`; gerçek checkout SHA da aynıdır. Workflow event SHA `1af3fe11e5678e5cd1b7a61d153723df170fe93c` olarak ayrıca raporlanmıştır.
+- **PowerShell işi:** başarılı. Dört PowerShell dosyasının sözdizimi doğrulandı; tarih regresyon testleri 7/7, checker güvenlik entegrasyon testleri 3/3 başarılı.
+- **Pusula uygulama işi:** başarılı. Vitest 3 dosyada 26/26 testi geçti; `tsc --noEmit` ve Vite üretim derlemesi başarılı.
+- **Bağımlılık audit çıktısı:** CI tarafından o çalıştırmada üretilen bağımlılık ağacı için tüm bağımlılıklar ve üretim bağımlılıkları audit sonuçları ayrı ayrı 0 bulgu gösterdi.
+- **AÇ-012 sınırlaması:** Run #33'te workflow önce commit edilmiş `package-lock.json` dosyasını sildi, `npm install --package-lock-only` ile geçici dosya oluşturdu ve sonra `npm ci` çalıştırdı. Artifact içindeki üretilmiş kilit dosyasında Vitest `4.1.12` bulunur; fakat bu dosya Run #33 sırasında commit edilmiş dosya değildi. Dolayısıyla Run #33, commit edilmiş kilit dosyasının tutarlılığına kanıt değildir. AÇ-012 bu kayıt tarihinde AÇIK durumdadır.
+- **AÇ-011:** Önceki uygulama/test raporunda kod düzeyinde ele alındı; bu kayıt bağımsız denetçi onayı yerine geçmez.
+- **AÇ-005:** Kullanıcı kararı bekler; kapsamına müdahale edilmedi.
+- **PR güvenlik durumu:** PR açık ve taslak; birleştirilmedi. `main` tabanı değiştirilmedi.
+- **Onay:** Bu ek kayıt TASLAK'tır. Bağımsız CODEX-AUDITOR denetimi ve kullanıcı onayı olmadan KESİN/ONAYLI kabul edilmez.
