@@ -1,4 +1,5 @@
-import { PusulaStateV3, clearSubjectOutcomes } from "./schema";
+import { clearSubjectOutcomes } from "./schema";
+import type { PusulaStateV3 } from "./schema";
 
 export type SubjectBackupResult = "saved" | "shared" | "download-started" | "cancelled";
 
