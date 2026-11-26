@@ -1,5 +1,5 @@
 # Kazanım Defteri · Pusula
-YZSS: 1.2 | Sürüm: v011 | Durum: TASLAK | Taban: v010 | Tarih: 2026-11-26 | Kaynak: PR #1 HEAD + GitHub Actions Run #35 | Onay: yok
+YZSS: 1.2 | Sürüm: v011 | Durum: TASLAK | Taban: v010 | Tarih: 2026-11-26 | Kaynak: PR #1 HEAD + GitHub Actions Run #39 | Onay: yok
 Kayıtlar: KESİN=0 | DOĞRULANDI=12 | VARSAYIM=6 | DENENECEK=3 | İPTAL=0 | AÇIK=6 | TAMAM=8 | ARŞİV=0
 
 ## 0. Kısa kapsül
