@@ -99,6 +99,7 @@ jobs:
           cache-dependency-path: Pusula v2.0/package-lock.json
 
       - name: Install dependencies
+        id: install-dependencies
         run: npm ci
 
       - name: Run unit tests
@@ -106,3 +107,43 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+      - name: Audit all dependency vulnerabilities
+        if: always() && steps.install-dependencies.outcome == 'success'
+        run: |
+          npm audit --json > npm-audit-all.json || true
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          node <<'NODE'
+          const fs = require("node:fs");
+          const reports = [
+            ["all dependencies", "npm-audit-all.json"],
+            ["production dependencies", "npm-audit-production.json"]
+          ];
+          let blocking = false;
+          for (const [label, file] of reports) {
+            const report = JSON.parse(fs.readFileSync(file, "utf8"));
+            const counts = report.metadata?.vulnerabilities || {};
+            console.log(`[AUDIT] ${label}: ${JSON.stringify(counts)}`);
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              const via = (item.via || []).map((entry) =>
+                typeof entry === "string" ? entry : `${entry.title || entry.name} (${entry.url || "no advisory URL"})`
+              ).join("; ");
+              console.log(`[VULNERABILITY] ${label} | ${name}@${item.range} | severity=${item.severity} | direct=${item.isDirect} | paths=${(item.nodes || []).join(",")} | via=${via}`);
+              if (item.severity === "critical" || item.severity === "high") blocking = true;
+            }
+          }
+          if (blocking) {
+            console.error("[BLOCKED] High or critical dependency vulnerabilities remain.");
+            process.exit(1);
+          }
+          NODE
+
+      - name: Upload dependency audit reports
+        if: always() && steps.install-dependencies.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-reports
+          path: |
+            Pusula v2.0/npm-audit-all.json
+            Pusula v2.0/npm-audit-production.json
+          if-no-files-found: error
