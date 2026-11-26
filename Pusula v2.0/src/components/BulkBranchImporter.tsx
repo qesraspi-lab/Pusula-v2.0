@@ -55,6 +55,7 @@ export const BulkBranchImporter: React.FC<Props> = ({
   const [syncModal, setSyncModal] = useState<{ incoming: PusulaStateV3; analysis: SyncMergeAnalysis; source: string } | null>(null);
   const [clearSubject, setClearSubject] = useState("");
   const [confirmClearSubject, setConfirmClearSubject] = useState<string | null>(null);
+  const [confirmDownloadedBackupSubject, setConfirmDownloadedBackupSubject] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
@@ -179,6 +180,17 @@ export const BulkBranchImporter: React.FC<Props> = ({
 
   const handleClearSubject = async () => {
     if (!selectedClearSubject) return;
+    if (confirmDownloadedBackupSubject === selectedClearSubject) {
+      setConfirmDownloadedBackupSubject(null);
+      const result = clearSubjectOutcomes(state, selectedClearSubject);
+      if (result.removedCount === 0) {
+        onNotify(`${selectedClearSubject} dersinde sıfırlanacak kazanım kaydı bulunamadı.`);
+        return;
+      }
+      onUpdateState(result.nextState, `${selectedClearSubject} kazanımları sıfırlandı`);
+      onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. İndirilen yedek onaylandı; diğer dersler korundu.`);
+      return;
+    }
     if (confirmClearSubject !== selectedClearSubject) {
       setConfirmClearSubject(selectedClearSubject);
       window.setTimeout(() => {
@@ -195,13 +207,18 @@ export const BulkBranchImporter: React.FC<Props> = ({
     }
 
     try {
-      const backupCompleted = await shareOrDownloadBlob(
+      const backupResult = await shareOrDownloadBlob(
         new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" }),
         "kazanim_defteri_silme_oncesi_yedek.json",
         onNotify
       );
-      if (!backupCompleted) {
+      if (backupResult === "cancelled") {
         onNotify("Yedekleme iptal edildi; kazanımlar değiştirilmedi.");
+        return;
+      }
+      if (backupResult === "download-started") {
+        setConfirmDownloadedBackupSubject(selectedClearSubject);
+        onNotify("Yedek dosyasının indirildiğini kontrol et. Sıfırlamayı tamamlamak için aynı düğmeye tekrar basıp onay ver.");
         return;
       }
     } catch {
@@ -210,9 +227,8 @@ export const BulkBranchImporter: React.FC<Props> = ({
     }
 
     onUpdateState(result.nextState, `${selectedClearSubject} kazanımları sıfırlandı`);
-    onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; işlem öncesi yedekleme tamamlandı.`);
+    onNotify(`${selectedClearSubject}: ${result.removedCount} kazanım kaydı sıfırlandı. Diğer dersler korundu; yedekleme tamamlandı.`);
   };
-
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-3 border-b border-[var(--line)]" role="tablist">
@@ -349,7 +365,7 @@ export const BulkBranchImporter: React.FC<Props> = ({
               <select
                 id="clear-subject-outcomes"
                 value={selectedClearSubject}
-                onChange={(e) => { setClearSubject(e.target.value); setConfirmClearSubject(null); }}
+                onChange={(e) => { setClearSubject(e.target.value); setConfirmClearSubject(null); setConfirmDownloadedBackupSubject(null); }}
                 disabled={uniqueSubjects.length === 0}
                 className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold"
               >
@@ -362,9 +378,11 @@ export const BulkBranchImporter: React.FC<Props> = ({
                 className="kd-btn w-full text-xs"
                 style={{ color: "var(--margin)" }}
               >
-                {confirmClearSubject === selectedClearSubject
-                  ? `Emin misin? Yalnız ${selectedClearSubject} kazanımları sıfırlanacak — tekrar tıkla`
-                  : `${selectedClearSubject || "Seçili ders"} kazanımlarını sıfırla`}
+                {confirmDownloadedBackupSubject === selectedClearSubject
+                  ? `Yedek dosyasını indirdiğini onayla ve ${selectedClearSubject} kazanımlarını sıfırla`
+                  : confirmClearSubject === selectedClearSubject
+                    ? `Emin misin? Yalnız ${selectedClearSubject} kazanımları sıfırlanacak — tekrar tıkla`
+                    : `${selectedClearSubject || "Seçili ders"} kazanımlarını sıfırla`}
               </button>
               <p className="m-0 text-[11px] leading-relaxed text-[var(--muted)]">
                 İşlem yalnızca seçilen dersin kazanımlarını temizler. Diğer dersler korunur. Önce mevcut verilerin JSON yedeği indirilir.
