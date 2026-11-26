@@ -4,8 +4,9 @@ import { ParsedPlanResult, parseDocxPlan, parsePdfPlan, parsePlainTextPlan, pars
 import { shareOrDownloadBlob } from "../core/mobileDownload";
 import { parseBackupJson } from "../core/officialExport";
 import { buildWeeklyXlsxBlob } from "../core/richExports";
-import { PusulaStateV3, clearSubjectOutcomes, groupTimetableLessons, getTeachingWeeks, makeCellKey } from "../core/schema";
-import { backupAndResetSubject, confirmDownloadedSubjectBackup, PendingSubjectBackup } from "../core/subjectReset";
+import { PusulaStateV3, groupTimetableLessons, getTeachingWeeks, makeCellKey } from "../core/schema";
+import { backupAndResetSubject, confirmDownloadedSubjectBackup } from "../core/subjectReset";
+import type { PendingSubjectBackup } from "../core/subjectReset";
 import { SyncMergeAnalysis, analyzeSyncMerge, applySyncMerge, decodeSyncCode, encodeSyncCode } from "../core/syncEngine";
 
 interface Props {
