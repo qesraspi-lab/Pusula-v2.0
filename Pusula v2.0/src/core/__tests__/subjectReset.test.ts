@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createDefaultStateV3 } from "../storage";
 import {
   backupAndResetSubject,
-  confirmDownloadedSubjectBackup,
-  SubjectBackupResult
+  confirmDownloadedSubjectBackup
 } from "../subjectReset";
+import type { SubjectBackupResult } from "../subjectReset";
+
+
 
 function makeState() {
   const state = createDefaultStateV3();
