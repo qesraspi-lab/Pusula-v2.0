@@ -1,9 +1,9 @@
 # Kazanım Defteri · Pusula
-YZSS: 1.2 | Sürüm: v011 | Durum: TASLAK | Taban: v010 | Tarih: 2026-11-26 | Kaynak: PR #1 HEAD + GitHub Actions Run #33 | Onay: yok
+YZSS: 1.2 | Sürüm: v011 | Durum: TASLAK | Taban: v010 | Tarih: 2026-11-26 | Kaynak: PR #1 HEAD + GitHub Actions Run #35 | Onay: yok
 Kayıtlar: KESİN=0 | DOĞRULANDI=12 | VARSAYIM=6 | DENENECEK=3 | İPTAL=0 | AÇIK=6 | TAMAM=8 | ARŞİV=0
 
 ## 0. Kısa kapsül
-Amaç: İlkokul (1–4), Ortaokul (5–8) ve Ortaöğretim/Lise (9–12) öğretmenleri için çevrimdışı haftalık ders kazanımı takip, çoklu şube plan dağıtımı ve çıktı alma uygulaması. · Aşama: Pusula v3.0 uygulama doğrulaması sürüyor. PR #1 HEAD `62c721c6656ef5280666145e01b81ede00a86e01` için GitHub Actions Run #33 başarılı: 26/26 birim testi, TypeScript kontrolü, üretim derlemesi, PowerShell doğrulamaları ve CI tarafından oluşturulan bağımlılık ağacında 0 açık güvenlik bulgusu. · Önemli sınırlama: Run #33, commit edilmiş `package-lock.json` dosyasını doğrulamadı; workflow dosyayı silip geçici olarak yeniden oluşturdu. Bu nedenle AÇ-012 açık kalır. · Sıradaki işler: AÇ-012 kilit dosyasını manifest ile eşitlemek; AÇ-013 doğrulama kaydını bağımsız denetime sunmak. · Kritik kararlar: K-001..K-021 · Durum ve onay: Bu belge TASLAK; kullanıcı onayı yok.
+Amaç: İlkokul (1–4), Ortaokul (5–8) ve Ortaöğretim/Lise (9–12) öğretmenleri için çevrimdışı haftalık ders kazanımı takip, çoklu şube plan dağıtımı ve çıktı alma uygulaması. · Aşama: Pusula v3.0 uygulama doğrulaması sürüyor. PR #1 HEAD `3e4eda72a7ffbbd6b6726b6f131a4c66d6fb66e5` için GitHub Actions Run #35 başarılı: 26/26 birim testi, TypeScript kontrolü, üretim derlemesi, PowerShell doğrulamaları ve CI tarafından oluşturulan bağımlılık ağacında 0 açık güvenlik bulgusu. · Önemli sınırlama: Run #35, commit edilmiş `package-lock.json` dosyasını doğrulamadı; workflow dosyayı silip geçici olarak yeniden oluşturdu. Bu nedenle AÇ-012 açık kalır. · Sıradaki işler: AÇ-012 kilit dosyasını manifest ile eşitlemek; AÇ-013 doğrulama kaydını bağımsız denetime sunmak. · Kritik kararlar: K-001..K-021 · Durum ve onay: Bu belge TASLAK; kullanıcı onayı yok.
 
 ## 1. Proje Özeti
 - **Kararlı İlkokul Sürümü (`v2.0 Final`):** `kazanim-defteri-pusula-v2.0-final.html` (1–4. sınıf, tek dosya).
@@ -65,12 +65,12 @@ Dil Türkçe. v2.0 final dosyasının minified `<script type="module">` bloğunu
 - **Depo / PR:** `qesraspi-lab/Pusula-v2.0`, [PR #1 — Audit fixes](https://github.com/qesraspi-lab/Pusula-v2.0/pull/1)
 - **Dal:** `fix/audit-findings-2026-11`; hedef dal: `main`.
 - **Taban SHA:** `3efcc6edfa115c09e3a1cdcb96fd0d663655ce1e`.
-- **Run #33:** [GitHub Actions](https://github.com/qesraspi-lab/Pusula-v2.0/actions/runs/45871932384) — commit SHA: `62c721c6656ef5280666145e01b81ede00a86e01`.
-- **Checkout kanıtı:** PR HEAD ve beklenen checkout SHA `62c721c6656ef5280666145e01b81ede00a86e01`; gerçek checkout SHA da aynıdır. Workflow event SHA `1af3fe11e5678e5cd1b7a61d153723df170fe93c` olarak ayrıca raporlanmıştır.
-- **PowerShell işi:** başarılı. Dört PowerShell dosyasının sözdizimi doğrulandı; tarih regresyon testleri 7/7, checker güvenlik entegrasyon testleri 3/3 başarılı.
-- **Pusula uygulama işi:** başarılı. Vitest 3 dosyada 26/26 testi geçti; `tsc --noEmit` ve Vite üretim derlemesi başarılı.
+- **Run #35:** [GitHub Actions](https://github.com/qesraspi-lab/Pusula-v2.0/actions/runs/45875855541) — commit SHA: `3e4eda72a7ffbbd6b6726b6f131a4c66d6fb66e5`.
+- **Checkout kanıtı:** PR HEAD ve beklenen checkout SHA `3e4eda72a7ffbbd6b6726b6f131a4c66d6fb66e5`; gerçek checkout SHA da aynıdır. Workflow event SHA `1af3fe11e5678e5cd1b7a61d153723df170fe93c` olarak ayrıca raporlanmıştır.
+- **PowerShell işi:** başarılı. Checkout SHA doğrulandı; dört PowerShell dosyasının sözdizimi doğrulandı; tarih regresyon testleri 7/7, checker güvenlik entegrasyon testleri 3/3 başarılı.
+- **Pusula uygulama işi:** başarılı. Vitest 3 dosyada 26/26 testi geçti; `tsc --noEmit` ve Vite üretim derlemesi başarılı (407.53 kB).
 - **Bağımlılık audit çıktısı:** CI tarafından o çalıştırmada üretilen bağımlılık ağacı için tüm bağımlılıklar ve üretim bağımlılıkları audit sonuçları ayrı ayrı 0 bulgu gösterdi.
-- **AÇ-012 sınırlaması:** Run #33'te workflow önce commit edilmiş `package-lock.json` dosyasını sildi, `npm install --package-lock-only` ile geçici dosya oluşturdu ve sonra `npm ci` çalıştırdı. Artifact içindeki üretilmiş kilit dosyasında Vitest `4.1.12` bulunur; fakat bu dosya Run #33 sırasında commit edilmiş dosya değildi. Dolayısıyla Run #33, commit edilmiş kilit dosyasının tutarlılığına kanıt değildir. AÇ-012 bu kayıt tarihinde AÇIK durumdadır.
+- **AÇ-012 sınırlaması:** Run #35'te workflow önce commit edilmiş `package-lock.json` dosyasını sildi, `npm install --package-lock-only` ile geçici dosya oluşturdu ve sonra `npm ci` çalıştırdı. Artifact içindeki üretilmiş kilit dosyasında hem manifest kök bağımlılığı hem çözümlenen Vitest sürümü `4.1.12` olarak doğrulandı; ancak bu dosya Run #35 sırasında commit edilmiş dosya değildi. Dolayısıyla Run #35, commit edilmiş kilit dosyasının tutarlılığına kanıt değildir. AÇ-012 bu kayıt tarihinde AÇIK durumdadır.
 - **AÇ-011:** Önceki uygulama/test raporunda kod düzeyinde ele alındı; bu kayıt bağımsız denetçi onayı yerine geçmez.
 - **AÇ-005:** Kullanıcı kararı bekler; kapsamına müdahale edilmedi.
 - **PR güvenlik durumu:** PR açık ve taslak; birleştirilmedi. `main` tabanı değiştirilmedi.
