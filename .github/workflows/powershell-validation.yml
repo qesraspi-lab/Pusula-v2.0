@@ -102,6 +102,7 @@ jobs:
       - name: Install dependencies
         id: install-dependencies
         run: |
+          rm -f package-lock.json
           npm install --package-lock-only --ignore-scripts
           npm ci
 
