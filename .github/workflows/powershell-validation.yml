@@ -100,7 +100,9 @@ jobs:
 
       - name: Install dependencies
         id: install-dependencies
-        run: npm ci
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm ci
 
       - name: Run unit tests
         run: npm test
@@ -122,7 +124,12 @@ jobs:
           let blocking = false;
           for (const [label, file] of reports) {
             const report = JSON.parse(fs.readFileSync(file, "utf8"));
-            const counts = report.metadata?.vulnerabilities || {};
+            const counts = report.metadata?.vulnerabilities;
+            if (!counts) {
+              console.error(`[AUDIT ERROR] ${label}: npm audit report is missing vulnerability metadata.`);
+              blocking = true;
+              continue;
+            }
             console.log(`[AUDIT] ${label}: ${JSON.stringify(counts)}`);
             for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
               const via = (item.via || []).map((entry) =>
@@ -144,6 +151,7 @@ jobs:
         with:
           name: npm-audit-reports
           path: |
+            Pusula v2.0/package-lock.json
             Pusula v2.0/npm-audit-all.json
             Pusula v2.0/npm-audit-production.json
           if-no-files-found: error
