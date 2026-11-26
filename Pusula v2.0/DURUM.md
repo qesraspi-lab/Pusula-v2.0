@@ -3,7 +3,7 @@ YZSS: 1.2 | Sürüm: v011 | Durum: TASLAK | Taban: v010 | Tarih: 2026-11-26 | Ka
 Kayıtlar: KESİN=0 | DOĞRULANDI=12 | VARSAYIM=6 | DENENECEK=3 | İPTAL=0 | AÇIK=6 | TAMAM=8 | ARŞİV=0
 
 ## 0. Kısa kapsül
-Amaç: İlkokul (1–4), Ortaokul (5–8) ve Ortaöğretim/Lise (9–12) öğretmenleri için çevrimdışı haftalık ders kazanımı takip, çoklu şube plan dağıtımı ve çıktı alma uygulaması. · Aşama: Pusula v3.0 uygulama doğrulaması sürüyor. PR #1 HEAD `3e4eda72a7ffbbd6b6726b6f131a4c66d6fb66e5` için GitHub Actions Run #35 başarılı: 26/26 birim testi, TypeScript kontrolü, üretim derlemesi, PowerShell doğrulamaları ve CI tarafından oluşturulan bağımlılık ağacında 0 açık güvenlik bulgusu. · Önemli sınırlama: Run #35, commit edilmiş `package-lock.json` dosyasını doğrulamadı; workflow dosyayı silip geçici olarak yeniden oluşturdu. Bu nedenle AÇ-012 açık kalır. · Sıradaki işler: AÇ-012 kilit dosyasını manifest ile eşitlemek; AÇ-013 doğrulama kaydını bağımsız denetime sunmak. · Kritik kararlar: K-001..K-021 · Durum ve onay: Bu belge TASLAK; kullanıcı onayı yok.
+Amaç: İlkokul (1–4), Ortaokul (5–8) ve Ortaöğretim/Lise (9–12) öğretmenleri için çevrimdışı haftalık ders kazanımı takip, çoklu şube plan dağıtımı ve çıktı alma uygulaması. · Aşama: Pusula v3.0 uygulama doğrulaması sürüyor. PR #1 HEAD `453c4d4ddc410c231b25d527883329e4c944bbd0` için Run #35 temel doğrulaması başarılıydı. AÇ-012 kapsamında commit edilmiş kilit dosyası Vitest `4.1.12` ile eşitlendi ve CI kilit dosyasını silmeden doğrudan `npm ci` çalıştıracak şekilde düzeltildi; yeni HEAD doğrulaması bekleniyor. · Önemli sınırlama: Run #35, commit edilmiş `package-lock.json` dosyasını doğrulamadı; workflow dosyayı silip geçici olarak yeniden oluşturdu. Bu nedenle AÇ-012 açık kalır. · Sıradaki işler: AÇ-012 için yeni HEAD'de doğrudan `npm ci`, test, build ve audit kanıtını almak; ardından AÇ-013 ve AÇ-012'yi CODEX-AUDITOR bağımsız denetimine sunmak. · Kritik kararlar: K-001..K-021 · Durum ve onay: Bu belge TASLAK; kullanıcı onayı yok.
 
 ## 1. Proje Özeti
 - **Kararlı İlkokul Sürümü (`v2.0 Final`):** `kazanim-defteri-pusula-v2.0-final.html` (1–4. sınıf, tek dosya).
@@ -45,7 +45,7 @@ K-021 | [DENENECEK] | (KAYNAK: Android PWA + GitHub Pages kurulum betiği) | `pu
 - [ ] AÇ-002: `kazanim-defteri-pusula-v2.0-final.html` dosyasının Gizli Sekmede test edilip doğrulanması (isteğe bağlı arşiv doğrulaması).
 - [ ] AÇ-003: `dist\index.html` canlı tarayıcı testi.
 - [ ] AÇ-004: GitHub'da `memedibey/pusula-v3 → Settings → Pages → Source: GitHub Actions` seçilip `https://memedibey.github.io/pusula-v3/` adresinin Android Chrome'dan ana ekrana kurulması ve çevrimdışı test edilmesi.
-- [ ] AÇ-012: `Pusula v2.0/package.json` ile commit edilmiş `package-lock.json` eşitlenmeli; workflow kilit dosyasını silip yeniden üretmemeli, doğrudan `npm ci` ile commit edilmiş dosyayı doğrulamalı. Temiz kurulum, testler, build ve iki audit yeniden çalıştırılmalı.
+- [ ] AÇ-012: Kod düzeltmesi commit edildi (`39e55ed` kilit dosyası, `453c4d4` workflow); yeni HEAD üzerinde doğrudan `npm ci`, lockfile değişmeme kontrolü, testler, build ve iki audit CI kanıtı bekleniyor.
 - [ ] AÇ-013: Bu v011 taslak doğrulama kaydı CODEX-AUDITOR tarafından güncel PR HEAD üzerinde bağımsız incelenmeli; kullanıcı onayı gelene kadar TASLAK/Onay: yok korunmalı.
 
 ## 6. Tamamlanan İşler
@@ -75,3 +75,11 @@ Dil Türkçe. v2.0 final dosyasının minified `<script type="module">` bloğunu
 - **AÇ-005:** Kullanıcı kararı bekler; kapsamına müdahale edilmedi.
 - **PR güvenlik durumu:** PR açık ve taslak; birleştirilmedi. `main` tabanı değiştirilmedi.
 - **Onay:** Bu ek kayıt TASLAK'tır. Bağımsız CODEX-AUDITOR denetimi ve kullanıcı onayı olmadan KESİN/ONAYLI kabul edilmez.
+
+## 10. AÇ-012 düzeltme kaydı — CI doğrulaması bekleniyor (2026-11-26)
+
+- **Önceki doğrulama:** Run #35 (`45875855541`) başarılı; 26/26 birim testi, TypeScript, üretim build'i (407.53 kB), PowerShell doğrulamaları ve iki audit raporunda 0 bulgu.
+- **Commit edilmiş lockfile:** `39e55edc9a6f037a94b686f2e7b4103a435f17ae` — Run #35 artifact'inden alınan lockfile; `package.json` kök dependencies/devDependencies alanlarıyla eşleşir; Vitest manifest ve çözümleme sürümü `4.1.12`.
+- **Workflow düzeltmesi:** `453c4d4ddc410c231b25d527883329e4c944bbd0` — `rm -f package-lock.json` ve `npm install --package-lock-only` kaldırıldı. Kurulum adımı doğrudan `npm ci` ve ardından `git diff --exit-code -- package-lock.json` çalıştırır.
+- **Kalan doğrulama:** Bu yeni HEAD için CI henüz raporlanmadı. AÇ-012, CI doğrudan commit edilmiş lockfile ile başarılı olana kadar AÇIK kalır.
+- **Yetki/sınır:** PR #1 açık ve taslak; main değişmedi; merge yapılmadı; AÇ-005'e müdahale edilmedi.
