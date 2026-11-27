@@ -42,11 +42,11 @@ const STAGE_GRADES: Record<EducationStage, readonly [number, number]> = {
 };
 
 function normalized(value: string): string {
-  return value.trim().toLocaleLowerCase("tr-TR").replace(/\\s+/g, " ");
+  return value.trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, " ");
 }
 
 function validSchoolYear(value: string): boolean {
-  const match = /^(20\\d{2})-(20\\d{2})$/.exec(value.trim());
+  const match = /^(20\d{2})-(20\d{2})$/.exec(value.trim());
   return Boolean(match && Number(match[2]) === Number(match[1]) + 1);
 }
 
