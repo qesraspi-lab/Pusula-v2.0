@@ -66,6 +66,7 @@ export function clearSubjectForWeek(
   const nextTeacherNotes = { ...state.teacherNotes };
   const nextDoneMarks = { ...(state.doneMarks || {}) };
   let removedOutcomes = 0;
+  let removedRecords = 0;
 
   const removeMatching = (map: Record<string, unknown>, key: string) => {
     const match = /^(\d+)\|([0-4])\|(\d+)$/.exec(key);
@@ -73,6 +74,7 @@ export function clearSubjectForWeek(
     if (map === nextOutcomes && typeof map[key] === "string" && (map[key] as string).trim()) {
       removedOutcomes += 1;
     }
+    if (Object.prototype.hasOwnProperty.call(map, key)) removedRecords += 1;
     delete map[key];
   };
 
