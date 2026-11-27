@@ -235,7 +235,7 @@ export const SubjectFlowView: React.FC<Props> = ({
     const result = allWeeks
       ? clearSubjectAcrossWeeks(state, activeGroup)
       : clearSubjectForWeek(state, activeGroup, week);
-    if (result.removedOutcomes === 0) {
+    if (result.removedRecords === 0) {
       setShowResetConfirm(false);
       onNotify("Seçilen kapsamda silinecek kazanım bulunamadı.");
       return;
