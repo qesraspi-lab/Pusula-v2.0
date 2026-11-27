@@ -122,43 +122,64 @@ export function App() {
       group.subject.toLocaleLowerCase("tr-TR") === initialPreferredSubject.toLocaleLowerCase("tr-TR")
       && (init.state.preferredGradeLevel === undefined || gradeFromSection(group.section) === init.state.preferredGradeLevel)
     );
+  const activeGroupFallback = groups.find((g) => g.groupKey === selectedGroupKey) || groups[0] || null;
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>(() => initialPreferredGroup?.groupKey || groups[0]?.groupKey || "");
-  const activeGroup = useMemo(
-    () => groups.find((g) => g.groupKey === selectedGroupKey) || groups[0] || null,
-    [groups, selectedGroupKey]
-  );
-  const selectedBranchSubject = state.preferredSubject || activeGroup?.subject || "Matematik";
-  const selectedWorkGrade = state.preferredGradeLevel ?? gradeFromSection(activeGroup?.section) ?? (state.mode === "brans" ? 5 : 4);
+  const selectedBranchSubject = state.preferredSubject || "Matematik";
+  const selectedWorkGrade = state.preferredGradeLevel ?? state.gradeLevel ?? gradeFromSection(activeGroupFallback?.section) ?? (state.mode === "brans" ? 5 : 4);
   const availableSubjectsForGrade = useMemo(
-    () => Array.from(new Set([
-      ...getGradeSubjects(selectedWorkGrade, state.subjectCatalogByGrade),
-      ...groups.filter((group) => gradeFromSection(group.section) === selectedWorkGrade).map((group) => group.subject)
-    ])).sort((a, b) => a.localeCompare(b, "tr-TR")),
-    [groups, selectedWorkGrade, state.subjectCatalogByGrade]
+    () => getGradeSubjects(selectedWorkGrade, state.subjectCatalogByGrade),
+    [selectedWorkGrade, state.subjectCatalogByGrade]
+  );
+  const workGroups = useMemo(
+    () => groups.filter((group) => {
+      const groupGrade = gradeFromSection(group.section);
+      if (state.mode === "brans") {
+        return groupGrade === selectedWorkGrade
+          && group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR");
+      }
+      return groupGrade === undefined || groupGrade === selectedWorkGrade;
+    }),
+    [groups, selectedBranchSubject, selectedWorkGrade, state.mode]
+  );
+  const activeGroup = useMemo(
+    () => workGroups.find((group) => group.groupKey === selectedGroupKey)
+      || workGroups.find((group) => group.groupKey === state.preferredGroupKey)
+      || workGroups[0]
+      || null,
+    [workGroups, selectedGroupKey, state.preferredGroupKey]
   );
 
   const handleSelectWorkGroup = (groupKey: string) => {
-    const group = groups.find((item) => item.groupKey === groupKey);
+    const group = workGroups.find((item) => item.groupKey === groupKey);
     if (!group) return;
     setSelectedGroupKey(groupKey);
     applyUpdate({
       ...state,
       preferredGroupKey: groupKey,
       preferredSection: group.section?.split("/")[1] || state.preferredSection || "A",
-      preferredGradeLevel: gradeFromSection(group.section) ?? state.preferredGradeLevel,
+      preferredGradeLevel: gradeFromSection(group.section) ?? selectedWorkGrade,
+      gradeLevel: selectedWorkGrade,
       ...(state.mode === "brans" ? { preferredSubject: group.subject } : {}),
       updatedAt: Date.now()
     }, "Çalışma alanı seçimi kaydedildi");
   };
 
   useEffect(() => {
-    const preferredGroup = groups.find((group) => group.groupKey === state.preferredGroupKey)
-      || groups.find((group) =>
-        group.subject.toLocaleLowerCase("tr-TR") === (state.preferredSubject || "Matematik").toLocaleLowerCase("tr-TR")
-        && (state.preferredGradeLevel === undefined || gradeFromSection(group.section) === state.preferredGradeLevel)
-      );
-    if (preferredGroup && preferredGroup.groupKey !== selectedGroupKey) setSelectedGroupKey(preferredGroup.groupKey);
-  }, [state.preferredGroupKey, state.preferredSubject, state.preferredGradeLevel, groups, selectedGroupKey]);
+    const eligibleGroups = groups.filter((group) => {
+      const groupGrade = gradeFromSection(group.section);
+      if (state.mode === "brans") {
+        return groupGrade === selectedWorkGrade
+          && group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR");
+      }
+      return groupGrade === undefined || groupGrade === selectedWorkGrade;
+    });
+    const preferredGroup = eligibleGroups.find((group) => group.groupKey === state.preferredGroupKey)
+      || eligibleGroups.find((group) => state.mode === "brans"
+        && group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR"))
+      || eligibleGroups[0];
+    const nextKey = preferredGroup?.groupKey || "";
+    if (nextKey !== selectedGroupKey) setSelectedGroupKey(nextKey);
+  }, [state.preferredGroupKey, state.mode, selectedBranchSubject, selectedWorkGrade, groups, selectedGroupKey]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -475,7 +496,8 @@ export function App() {
                     mode: nextMode,
                     kademe: nextGrade <= 4 ? "ilkokul" : nextGrade <= 8 ? "ortaokul" : "lise",
                     preferredGradeLevel: nextGrade,
-                    ...(nextGrade <= 4 ? { gradeLevel: nextGrade } : { preferredSubject: nextSubject }),
+                    gradeLevel: nextGrade,
+                    ...(nextGrade >= 5 ? { preferredSubject: nextSubject } : {}),
                     preferredGroupKey: nextGroup?.groupKey,
                     updatedAt: Date.now()
                   }, "Sınıf düzeyi seçimi kaydedildi");
@@ -503,6 +525,7 @@ export function App() {
                       mode: "brans",
                       preferredSubject: nextSubject,
                       preferredGradeLevel: selectedWorkGrade,
+                      gradeLevel: selectedWorkGrade,
                       preferredGroupKey: nextGroup?.groupKey,
                       kademe: selectedWorkGrade <= 8 ? "ortaokul" : "lise",
                       updatedAt: Date.now()
@@ -655,7 +678,7 @@ export function App() {
               </div>
             </section>
           ) : viewMode === "ders" ? (
-            <SubjectFlowView state={state} week={week} todayIso={todayIso} groups={groups} activeGroup={activeGroup} onSelectGroup={handleSelectWorkGroup} onUpdateState={applyUpdate} onNotify={notify} />
+            <SubjectFlowView state={state} week={week} todayIso={todayIso} groups={workGroups} activeGroup={activeGroup} onSelectGroup={handleSelectWorkGroup} onUpdateState={applyUpdate} onNotify={notify} />
           ) : (
             <CockpitView state={state} week={week} dayIndex={dayIndex} onChangeDay={setDayIndex} onUpdateState={applyUpdate} onNotify={notify} />
           )}
