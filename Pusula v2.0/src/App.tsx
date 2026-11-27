@@ -489,7 +489,7 @@ export function App() {
                     : state.preferredSubject;
                   const nextGroup = nextGrade >= 5
                     ? groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === (nextSubject || "").toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade)
-                    : groups.find((group) => gradeFromSection(group.section) === nextGrade);
+                    : groups.find((group) => gradeFromSection(group.section) === nextGrade) || groups.find((group) => !group.section);
                   if (nextGroup) setSelectedGroupKey(nextGroup.groupKey);
                   applyUpdate({
                     ...state,
