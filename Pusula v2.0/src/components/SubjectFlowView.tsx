@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { getLessonDateIso, shiftGroupOutcomes } from "../core/calendarShift";
 import { getSubjectPalette, splitOutcomeCode } from "../core/mebPalette";
 import { LessonUnitGroup, PusulaStateV3, makeCellKey } from "../core/schema";
-import { clearSubjectAcrossWeeks, clearSubjectForWeek } from "../core/subjectReset";
+import { backupAndResetSubjectGroup, confirmDownloadedSubjectGroupBackup, PendingSubjectGroupBackup } from "../core/subjectReset";
+import { shareOrDownloadBlob } from "../core/mobileDownload";
 
 interface Props {
   state: PusulaStateV3;
@@ -28,11 +29,15 @@ export const SubjectFlowView: React.FC<Props> = ({
   const [editingCell, setEditingCell] = useState<{ dayIndex: number; slotIndex: number } | null>(null);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [pendingResetBackup, setPendingResetBackup] = useState<PendingSubjectGroupBackup | null>(null);
   const [selectedOutcomeLines, setSelectedOutcomeLines] = useState<Record<string, number[]>>({});
   const [pasteBox, setPasteBox] = useState("");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
 
   useEffect(() => {
     setConfirmOverwrite(false);
@@ -230,27 +235,79 @@ export const SubjectFlowView: React.FC<Props> = ({
     onNotify(`${week}. hafta -> ${siblingGroups.length} diğer şubeye (${count} saat) kopyalandı.`);
   };
 
-  const resetCurrentSubject = (allWeeks: boolean) => {
-    if (!activeGroup) return;
-    const result = allWeeks
-      ? clearSubjectAcrossWeeks(state, activeGroup)
-      : clearSubjectForWeek(state, activeGroup, week);
-    if (result.removedRecords === 0) {
-      setShowResetConfirm(false);
-      onNotify("Seçilen kapsamda silinecek kazanım bulunamadı.");
-      return;
+  const resetCurrentSubject = async (allWeeks: boolean) => {
+    if (!activeGroup || resetBusy) return;
+    const group = activeGroup;
+    setResetBusy(true);
+    setPendingResetBackup(null);
+    try {
+      const result = await backupAndResetSubjectGroup(
+        state,
+        group,
+        allWeeks,
+        week,
+        (blob) => shareOrDownloadBlob(
+          blob,
+          `pusula-yedek-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+          onNotify
+        ),
+        () => latestStateRef.current,
+        (nextState) => onUpdateState(
+          nextState,
+          allWeeks
+            ? `${group.displayTitle} tüm haftalar kazanım temizliği`
+            : `${group.displayTitle} ${week}. hafta kazanım temizliği`
+        )
+      );
+
+      if (result.status === "empty") {
+        setShowResetConfirm(false);
+        onNotify("Seçilen kapsamda silinecek kayıt bulunamadı.");
+      } else if (result.status === "cancelled") {
+        onNotify("Yedekleme iptal edildi. Hiçbir kayıt silinmedi.");
+      } else if (result.status === "stale") {
+        onNotify("Yedekleme sırasında veriler değişti. Güvenlik için sıfırlama yapılmadı; işlemi yeniden başlatın.");
+      } else if (result.status === "download-started") {
+        setPendingResetBackup(result.pending);
+        onNotify("Yedek indirme başlatıldı. Dosyanın indiğini kontrol ettikten sonra onay verin.");
+      } else {
+        setShowResetConfirm(false);
+        setEditingCell(null);
+        onNotify(allWeeks
+          ? `${result.removedOutcomes} kazanım yedeklenip ${group.displayTitle} için tüm haftalardan temizlendi. Geri al kullanılabilir.`
+          : `${result.removedOutcomes} kazanım yedeklenip ${group.displayTitle} için ${week}. haftadan temizlendi. Geri al kullanılabilir.`);
+      }
+    } catch {
+      onNotify("Yedek hazırlanamadı. Hiçbir kayıt silinmedi.");
+    } finally {
+      setResetBusy(false);
     }
-    onUpdateState(
-      result.state,
-      allWeeks
-        ? `${activeGroup.displayTitle} tüm haftalar kazanım temizliği`
-        : `${activeGroup.displayTitle} ${week}. hafta kazanım temizliği`
+  };
+
+  const confirmPendingReset = () => {
+    if (!pendingResetBackup || !activeGroup) return;
+    const pending = pendingResetBackup;
+    const result = confirmDownloadedSubjectGroupBackup(
+      pending,
+      latestStateRef.current,
+      activeGroup,
+      (nextState) => onUpdateState(
+        nextState,
+        pending.allWeeks
+          ? `${activeGroup.displayTitle} tüm haftalar kazanım temizliği`
+          : `${activeGroup.displayTitle} ${pending.week}. hafta kazanım temizliği`
+      )
     );
-    setShowResetConfirm(false);
-    setEditingCell(null);
-    onNotify(allWeeks
-      ? `${result.removedOutcomes} kazanım ${result.affectedWeeks.length} haftadan temizlendi. Geri al kullanılabilir.`
-      : `${result.removedOutcomes} kazanım ${week}. haftadan temizlendi. Geri al kullanılabilir.`);
+    setPendingResetBackup(null);
+    if (result.status === "reset") {
+      setShowResetConfirm(false);
+      setEditingCell(null);
+      onNotify(`${result.removedOutcomes} kazanım, yedek indirme onayından sonra temizlendi. Geri al kullanılabilir.`);
+    } else if (result.status === "stale") {
+      onNotify("Veriler veya seçili ders değişti. Eski yedekle sıfırlama yapılmadı.");
+    } else {
+      onNotify("Temizlenecek kayıt bulunamadı.");
+    }
   };
 
   const copyFromPrevWeek = () => {
@@ -431,17 +488,31 @@ export const SubjectFlowView: React.FC<Props> = ({
               <div>
                 <h3 className="m-0 text-base font-bold"> {activeGroup.displayTitle} kazanımlarını temizle</h3>
                 <p className="m-0 mt-1 text-sm text-[var(--muted)]">
-                  Seçilen ders ve şubenin kazanımları, öğretmen notları ve işlendi işaretleri birlikte temizlenir. Diğer dersler ve şubeler korunur. İşlem geri alınabilir.
+                  Seçilen ders ve şubenin kazanımları, öğretmen notları ve işlendi işaretleri temizlenir. Önce JSON yedeği hazırlanır. Diğer dersler ve şubeler korunur.
                 </p>
               </div>
+              {pendingResetBackup && (
+                <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3" role="status">
+                  <p className="m-0 text-sm font-semibold">Yedek indirme başlatıldı.</p>
+                  <p className="m-0 mt-1 text-xs text-[var(--muted)]">Dosyanın cihazınıza indiğini kontrol edin. Ardından aşağıdaki onayla sıfırlama yapılır. Veriler değişirse işlem güvenlik için reddedilir.</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" onClick={confirmPendingReset} className="kd-btn kd-btn-primary min-h-10 text-[13px]">
+                      Yedek indi, sıfırlamayı onayla
+                    </button>
+                    <button type="button" onClick={() => setPendingResetBackup(null)} className="kd-btn min-h-10 text-[13px]">
+                      İptal
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => resetCurrentSubject(false)} className="kd-btn kd-btn-primary min-h-10 text-[13px]">
-                  Yalnız bu haftayı temizle
+                <button type="button" disabled={resetBusy || Boolean(pendingResetBackup)} onClick={() => void resetCurrentSubject(false)} className="kd-btn kd-btn-primary min-h-10 text-[13px] disabled:opacity-50">
+                  {resetBusy ? "Yedek hazırlanıyor…" : "Yalnız bu haftayı temizle"}
                 </button>
-                <button type="button" onClick={() => resetCurrentSubject(true)} className="kd-btn min-h-10 text-[13px]">
-                  Bütün haftaları temizle
+                <button type="button" disabled={resetBusy || Boolean(pendingResetBackup)} onClick={() => void resetCurrentSubject(true)} className="kd-btn min-h-10 text-[13px] disabled:opacity-50">
+                  {resetBusy ? "Yedek hazırlanıyor…" : "Bütün haftaları temizle"}
                 </button>
-                <button type="button" onClick={() => setShowResetConfirm(false)} className="kd-btn min-h-10 text-[13px]">
+                <button type="button" disabled={resetBusy} onClick={() => { setPendingResetBackup(null); setShowResetConfirm(false); }} className="kd-btn min-h-10 text-[13px] disabled:opacity-50">
                   Vazgeç
                 </button>
               </div>
