@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getLessonDateIso, shiftGroupOutcomes } from "../core/calendarShift";
 import { getSubjectPalette, splitOutcomeCode } from "../core/mebPalette";
 import { LessonUnitGroup, PusulaStateV3, makeCellKey } from "../core/schema";
@@ -39,15 +39,15 @@ export const SubjectFlowView: React.FC<Props> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
-  const gradeOptions = Array.from(new Set(
+  const gradeOptions = useMemo(() => Array.from(new Set(
     groups.map((group) => gradeFromSection(group.section)).filter((grade): grade is number => grade !== undefined)
-  )).sort((a, b) => a - b);
+  )).sort((a, b) => a - b), [groups]);
   const [selectedGrade, setSelectedGrade] = useState<number>(
     () => gradeFromSection(activeGroup?.section) ?? state.gradeLevel ?? gradeOptions[0] ?? 5
   );
-  const visibleGroups = gradeOptions.length > 1
+  const visibleGroups = useMemo(() => gradeOptions.length > 1
     ? groups.filter((group) => gradeFromSection(group.section) === selectedGrade)
-    : groups;
+    : groups, [gradeOptions.length, groups, selectedGrade]);
 
   useEffect(() => {
     setConfirmOverwrite(false);
