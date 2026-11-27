@@ -13,6 +13,7 @@ interface Props {
   groups: LessonUnitGroup[];
   activeGroup: LessonUnitGroup | null;
   onSelectGroup: (groupKey: string) => void;
+  onOpenSettings: () => void;
   onUpdateState: (next: PusulaStateV3, undoLabel: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -24,6 +25,7 @@ export const SubjectFlowView: React.FC<Props> = ({
   groups,
   activeGroup,
   onSelectGroup,
+  onOpenSettings,
   onUpdateState,
   onNotify
 }) => {
@@ -75,10 +77,25 @@ export const SubjectFlowView: React.FC<Props> = ({
   }, [activeGroup, visibleGroups]);
 
   if (groups.length === 0 || !activeGroup) {
+    const isBranch = state.mode === "brans";
+    const grade = state.preferredGradeLevel ?? state.gradeLevel;
     return (
-      <div className="kd-card p-5 text-center text-sm text-[var(--muted)]">
-        Ders programı boş. Aşağıdaki <strong>Ayarlar</strong> bölümünden sınıf şablonu seçebilir veya ders ekleyebilirsiniz.
-      </div>
+      <section className="kd-card flex flex-col items-center gap-3 p-6 text-center sm:p-8">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-2xl" aria-hidden="true">📚</div>
+        <div className="max-w-xl">
+          <h2 className="m-0 text-lg font-bold text-[var(--fg)]">Çalışma alanın hazır; ders programı henüz bağlanmadı</h2>
+          <p className="m-0 mt-1.5 text-sm leading-6 text-[var(--muted)]">
+            {isBranch
+              ? `${grade ?? ""}. sınıf ${state.preferredSubject || "branş"} için haftalık programında henüz bir şube bulunmuyor.`
+              : `${grade ?? ""}. sınıf çalışma alanı için haftalık ders programında henüz ders bulunmuyor.`}
+            {" "}Programı bir kez tanımladığında derslerin burada otomatik görünür.
+          </p>
+        </div>
+        <button type="button" onClick={onOpenSettings} className="kd-btn kd-btn-primary min-h-11 px-5">
+          Ders programını oluştur
+        </button>
+        <p className="m-0 text-xs text-[var(--muted)]">Mevcut kazanımların silinmez; yalnızca ders ve şube eşleştirmesi yapılır.</p>
+      </section>
     );
   }
 
