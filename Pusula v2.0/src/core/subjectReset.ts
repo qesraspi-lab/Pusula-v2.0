@@ -3,6 +3,7 @@ import { LessonUnitGroup, PusulaStateV3 } from "./schema";
 export interface SubjectResetResult {
   state: PusulaStateV3;
   removedOutcomes: number;
+  removedRecords: number;
   affectedWeeks: number[];
 }
 
@@ -21,6 +22,7 @@ export function clearSubjectAcrossWeeks(
   const nextDoneMarks = { ...(state.doneMarks || {}) };
   const affectedWeeks = new Set<number>();
   let removedOutcomes = 0;
+  let removedRecords = 0;
 
   const removeMatching = (map: Record<string, unknown>, key: string) => {
     const match = /^(\d+)\|([0-4])\|(\d+)$/.exec(key);
@@ -29,6 +31,7 @@ export function clearSubjectAcrossWeeks(
     if (map === nextOutcomes && typeof map[key] === "string" && (map[key] as string).trim()) {
       removedOutcomes += 1;
     }
+    if (Object.prototype.hasOwnProperty.call(map, key)) removedRecords += 1;
     delete map[key];
   };
 
@@ -47,6 +50,7 @@ export function clearSubjectAcrossWeeks(
       updatedAt: Date.now()
     },
     removedOutcomes,
+    removedRecords,
     affectedWeeks: Array.from(affectedWeeks).sort((a, b) => a - b)
   };
 }
@@ -87,6 +91,7 @@ export function clearSubjectForWeek(
       updatedAt: Date.now()
     },
     removedOutcomes,
-    affectedWeeks: removedOutcomes > 0 ? [week] : []
+    removedRecords,
+    affectedWeeks: removedRecords > 0 ? [week] : []
   };
 }
