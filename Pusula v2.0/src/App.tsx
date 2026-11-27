@@ -122,10 +122,9 @@ export function App() {
       group.subject.toLocaleLowerCase("tr-TR") === initialPreferredSubject.toLocaleLowerCase("tr-TR")
       && (init.state.preferredGradeLevel === undefined || gradeFromSection(group.section) === init.state.preferredGradeLevel)
     );
-  const activeGroupFallback = groups.find((g) => g.groupKey === selectedGroupKey) || groups[0] || null;
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>(() => initialPreferredGroup?.groupKey || groups[0]?.groupKey || "");
   const selectedBranchSubject = state.preferredSubject || "Matematik";
-  const selectedWorkGrade = state.preferredGradeLevel ?? state.gradeLevel ?? gradeFromSection(activeGroupFallback?.section) ?? (state.mode === "brans" ? 5 : 4);
+  const selectedWorkGrade = state.preferredGradeLevel ?? state.gradeLevel ?? (state.mode === "brans" ? 5 : 4);
   const availableSubjectsForGrade = useMemo(
     () => getGradeSubjects(selectedWorkGrade, state.subjectCatalogByGrade),
     [selectedWorkGrade, state.subjectCatalogByGrade]
