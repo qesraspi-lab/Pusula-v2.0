@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { formatMonFriRange, toMondayIso } from "../core/calendarShift";
-import { PROGRAM_TEMPLATES, ProgramTemplate, SUBJECT_CATALOG_BY_KADEME, getKademeSubjects } from "../core/mebCatalog";
-import { Kademe, MEB_2026_2027_CALENDAR, PusulaStateV3, TeacherMode, TimetableCell, getTeachingWeeks } from "../core/schema";
+import { PROGRAM_TEMPLATES, ProgramTemplate, getGradeSubjects, gradeFromSection } from "../core/mebCatalog";
+import { Kademe, MEB_2026_2027_CALENDAR, PusulaStateV3, TeacherMode, TimetableCell, getTeachingWeeks, inferGradeLevel } from "../core/schema";
 
 const DAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma"];
 const KADEME_NAMES: Record<Kademe, string> = {
@@ -26,9 +26,14 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const totalWeeks = getTeachingWeeks(state);
 
+  const selectedGrade = state.gradeLevel ?? inferGradeLevel(state.gradeLabel) ?? (state.kademe === "ilkokul" ? 4 : state.kademe === "ortaokul" ? 5 : 9);
+  const timetableGrades = state.mode === "brans"
+    ? Array.from(new Set(state.timetable.flatMap((day) => day.map((cell) => gradeFromSection(cell?.section)).filter((grade): grade is number => grade !== undefined))))
+    : [];
+  const catalogGrades = timetableGrades.length > 0 ? timetableGrades : [selectedGrade];
   const kademeSubjects = useMemo(
-    () => getKademeSubjects(state.kademe, state.subjectCatalog),
-    [state.kademe, state.subjectCatalog]
+    () => Array.from(new Set(catalogGrades.flatMap((grade) => getGradeSubjects(grade, state.subjectCatalogByGrade)))),
+    [catalogGrades.join(","), state.subjectCatalogByGrade]
   );
 
   const visibleTemplates = useMemo(
@@ -41,9 +46,9 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
     onUpdateState({ ...state, kademe: nextKademe, updatedAt: Date.now() }, `Kademe: ${KADEME_NAMES[nextKademe]}`);
   };
 
-  const updateKademeCatalog = (nextList: string[], label: string) => {
-    const nextCatalog = { ...(state.subjectCatalog || {}), [state.kademe]: nextList };
-    onUpdateState({ ...state, subjectCatalog: nextCatalog, updatedAt: Date.now() }, label);
+  const updateGradeCatalog = (nextList: string[], label: string) => {
+    const nextCatalog = { ...(state.subjectCatalogByGrade || {}), [selectedGrade]: nextList };
+    onUpdateState({ ...state, subjectCatalogByGrade: nextCatalog, updatedAt: Date.now() }, label);
   };
 
   const addSubjectToKademe = () => {
@@ -55,24 +60,24 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
       onNotify(`${clean} zaten bu kademede mevcut.`);
       return;
     }
-    updateKademeCatalog([...kademeSubjects, clean], `${clean} dersi eklendi`);
+    updateGradeCatalog([...getGradeSubjects(selectedGrade, state.subjectCatalogByGrade), clean], `${clean} dersi ${selectedGrade}. sınıf havuzuna eklendi`);
     setBrushSubject(clean);
     setNewSubject("");
-    onNotify(`${clean}, ${KADEME_NAMES[state.kademe]} ders havuzuna eklendi.`);
+    onNotify(`${clean}, ${selectedGrade}. sınıf ders havuzuna eklendi.`);
   };
 
   const removeSubjectFromKademe = (subj: string) => {
     const nextList = kademeSubjects.filter((s) => s !== subj);
     if (brushSubject === subj) setBrushSubject(null);
-    updateKademeCatalog(nextList, `${subj} dersi havuzdan çıkarıldı`);
-    onNotify(`${subj} bu kademe listesinden çıkarıldı.`);
+    updateGradeCatalog(nextList, `${subj} dersi ${selectedGrade}. sınıf havuzundan çıkarıldı`);
+    onNotify(`${subj} ${selectedGrade}. sınıf listesinden çıkarıldı.`);
   };
 
-  const resetKademeCatalog = () => {
-    const nextCatalog = { ...(state.subjectCatalog || {}) };
-    delete nextCatalog[state.kademe];
-    onUpdateState({ ...state, subjectCatalog: nextCatalog, updatedAt: Date.now() }, "Kademe dersleri varsayılana döndü");
-    onNotify(`${KADEME_NAMES[state.kademe]} dersleri MEB varsayılanına sıfırlandı.`);
+  const resetGradeCatalog = () => {
+    const nextCatalog = { ...(state.subjectCatalogByGrade || {}) };
+    delete nextCatalog[selectedGrade];
+    onUpdateState({ ...state, subjectCatalogByGrade: nextCatalog, updatedAt: Date.now() }, `${selectedGrade}. sınıf dersleri varsayılana döndü`);
+    onNotify(`${selectedGrade}. sınıf dersleri varsayılan listeye döndü.`);
   };
 
   const changeSlotsPerDay = (nextSlots: number) => {
@@ -93,6 +98,7 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
         kademe: tpl.kademe,
         mode: tpl.mode,
         gradeLabel: tpl.title,
+        gradeLevel: inferGradeLevel(tpl.title) ?? state.gradeLevel,
         slotsPerDay: tpl.slotsPerDay,
         timetable: nextTt,
         updatedAt: Date.now()
@@ -147,7 +153,7 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
     onUpdateState({ ...state, timetable: nextTt, updatedAt: Date.now() }, "Ders programı düzenleme");
   };
 
-  const datalistId = `kd-subjects-${state.kademe}`;
+  const datalistId = `kd-subjects-grade-${selectedGrade}`;
 
   return (
     <section className="flex flex-col gap-4">
@@ -190,13 +196,16 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
 
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5 sm:grid-cols-3">
         <div>
-          <label className="mb-1 block text-xs font-bold uppercase text-[var(--muted)]">Öğretim Kademesi</label>
-          <select value={state.kademe} onChange={(e) => changeKademe(e.target.value as Kademe)} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
-            <option value="ilkokul">İlkokul (1–4. Sınıf)</option>
-            <option value="ortaokul">Ortaokul (5–8. Sınıf)</option>
-            <option value="lise">Ortaöğretim / Lise (9–12. Sınıf)</option>
+          <label className="mb-1 block text-xs font-bold uppercase text-[var(--muted)]">Sınıf Düzeyi</label>
+          <select value={selectedGrade} onChange={(e) => {
+            const gradeLevel = Number(e.target.value);
+            const kademe: Kademe = gradeLevel <= 4 ? "ilkokul" : gradeLevel <= 8 ? "ortaokul" : "lise";
+            setBrushSubject(null);
+            onUpdateState({ ...state, gradeLevel, kademe, updatedAt: Date.now() }, `Sınıf düzeyi: ${gradeLevel}. sınıf`);
+          }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
           </select>
-        </div>
+        </div>>
         <div>
           <label className="mb-1 block text-xs font-bold uppercase text-[var(--muted)]">Çalışma Kipi</label>
           <select value={state.mode} onChange={(e) => onUpdateState({ ...state, mode: e.target.value as TeacherMode, updatedAt: Date.now() }, "Kip değişti")} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
@@ -216,13 +225,13 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
       <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="m-0 text-sm font-bold">{KADEME_NAMES[state.kademe]} · Ders Havuzu (Ekle / Çıkar)</h3>
+            <h3 className="m-0 text-sm font-bold">{state.mode === "brans" && timetableGrades.length > 1 ? `${timetableGrades.sort((a,b) => a-b).join(", ")}. sınıflar` : `${selectedGrade}. Sınıf`} · Ders Havuzu (Ekle / Çıkar)</h3>
             <p className="m-0 text-xs text-[var(--muted)]">
               İstediğin dersi ekle veya × ile çıkar; bir derse tıklayıp aşağıdaki saatlerde <strong>+</strong> ile tek tıkla yerleştir.
             </p>
           </div>
-          {kademeSubjects.join("|") !== SUBJECT_CATALOG_BY_KADEME[state.kademe].join("|") && (
-            <button type="button" onClick={resetKademeCatalog} className="kd-btn min-h-9 px-2.5 text-xs">MEB varsayılanına dön</button>
+          {state.subjectCatalogByGrade?.[selectedGrade] !== undefined && (
+            <button type="button" onClick={resetGradeCatalog} className="kd-btn min-h-9 px-2.5 text-xs">MEB varsayılanına dön</button>
           )}
         </div>
 
