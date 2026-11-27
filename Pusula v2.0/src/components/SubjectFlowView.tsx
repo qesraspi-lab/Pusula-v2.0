@@ -100,9 +100,9 @@ export const SubjectFlowView: React.FC<Props> = ({
 
   const deleteSingleOutcomeLine = (dayIndex: number, slotIndex: number, lineIndex: number) => {
     const key = makeCellKey(week, dayIndex, slotIndex);
-    const current = (state.outcomes[key] || "").split("\\n");
+    const current = (state.outcomes[key] || "").split("\n");
     const nextLines = current.filter((_, index) => index !== lineIndex);
-    updateCellOutcome(dayIndex, slotIndex, nextLines.join("\\n"));
+    updateCellOutcome(dayIndex, slotIndex, nextLines.join("\n"));
     setSelectedOutcomeLines((selected) => {
       const next = { ...selected };
       delete next[key];
@@ -120,11 +120,11 @@ export const SubjectFlowView: React.FC<Props> = ({
       const key = makeCellKey(week, dayIndex, slotIndex);
       const selected = new Set(selectedOutcomeLines[key] || []);
       if (selected.size === 0) return;
-      const lines = (nextOutcomes[key] || "").split("\\n");
+      const lines = (nextOutcomes[key] || "").split("\n");
       const kept = lines.filter((_, index) => !selected.has(index));
       removed += lines.length - kept.length;
       if (kept.length > 0) {
-        nextOutcomes[key] = kept.join("\\n");
+        nextOutcomes[key] = kept.join("\n");
         nextTs[key] = Date.now();
       } else {
         delete nextOutcomes[key];
