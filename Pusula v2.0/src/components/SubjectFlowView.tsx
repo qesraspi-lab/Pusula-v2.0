@@ -270,7 +270,7 @@ export const SubjectFlowView: React.FC<Props> = ({
       } else if (result.status === "download-started") {
         setPendingResetBackup(result.pending);
         onNotify("Yedek indirme başlatıldı. Dosyanın indiğini kontrol ettikten sonra onay verin.");
-      } else {
+      } else if (result.status === "reset") {
         setShowResetConfirm(false);
         setEditingCell(null);
         onNotify(allWeeks
