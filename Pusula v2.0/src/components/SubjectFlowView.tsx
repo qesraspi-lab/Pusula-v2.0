@@ -28,6 +28,7 @@ export const SubjectFlowView: React.FC<Props> = ({
   const [editingCell, setEditingCell] = useState<{ dayIndex: number; slotIndex: number } | null>(null);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [selectedOutcomeLines, setSelectedOutcomeLines] = useState<Record<string, number[]>>({});
   const [pasteBox, setPasteBox] = useState("");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
@@ -35,6 +36,7 @@ export const SubjectFlowView: React.FC<Props> = ({
 
   useEffect(() => {
     setConfirmOverwrite(false);
+    setSelectedOutcomeLines({});
   }, [week, activeGroup?.groupKey]);
 
   useEffect(() => {
@@ -80,6 +82,61 @@ export const SubjectFlowView: React.FC<Props> = ({
       { ...state, outcomes: nextOutcomes, outcomeUpdatedAt: nextTs, updatedAt: Date.now() },
       `${activeGroup.displayTitle} düzenleme`
     );
+  };
+
+  const selectedOutcomeCount = Object.values(selectedOutcomeLines).reduce((total, indexes) => total + indexes.length, 0);
+
+  const toggleOutcomeSelection = (key: string, lineIndex: number, checked: boolean) => {
+    setSelectedOutcomeLines((current) => {
+      const next = { ...current };
+      const indexes = new Set(next[key] || []);
+      if (checked) indexes.add(lineIndex);
+      else indexes.delete(lineIndex);
+      if (indexes.size > 0) next[key] = Array.from(indexes);
+      else delete next[key];
+      return next;
+    });
+  };
+
+  const deleteSingleOutcomeLine = (dayIndex: number, slotIndex: number, lineIndex: number) => {
+    const key = makeCellKey(week, dayIndex, slotIndex);
+    const current = (state.outcomes[key] || "").split("\\n");
+    const nextLines = current.filter((_, index) => index !== lineIndex);
+    updateCellOutcome(dayIndex, slotIndex, nextLines.join("\\n"));
+    setSelectedOutcomeLines((selected) => {
+      const next = { ...selected };
+      delete next[key];
+      return next;
+    });
+    onNotify("Kazanım silindi. Geri al kullanılabilir.");
+  };
+
+  const deleteSelectedOutcomes = () => {
+    if (selectedOutcomeCount === 0) return;
+    const nextOutcomes = { ...state.outcomes };
+    const nextTs = { ...state.outcomeUpdatedAt };
+    let removed = 0;
+    activeGroup.lessons.forEach(({ dayIndex, slotIndex }) => {
+      const key = makeCellKey(week, dayIndex, slotIndex);
+      const selected = new Set(selectedOutcomeLines[key] || []);
+      if (selected.size === 0) return;
+      const lines = (nextOutcomes[key] || "").split("\\n");
+      const kept = lines.filter((_, index) => !selected.has(index));
+      removed += lines.length - kept.length;
+      if (kept.length > 0) {
+        nextOutcomes[key] = kept.join("\\n");
+        nextTs[key] = Date.now();
+      } else {
+        delete nextOutcomes[key];
+        delete nextTs[key];
+      }
+    });
+    onUpdateState(
+      { ...state, outcomes: nextOutcomes, outcomeUpdatedAt: nextTs, updatedAt: Date.now() },
+      `${activeGroup.displayTitle} seçili kazanımları silme`
+    );
+    setSelectedOutcomeLines({});
+    onNotify(`${removed} seçili kazanım silindi. Geri al kullanılabilir.`);
   };
 
   const updateTeacherNote = (dayIndex: number, slotIndex: number, note: string) => {
@@ -347,6 +404,11 @@ export const SubjectFlowView: React.FC<Props> = ({
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
+            {selectedOutcomeCount > 0 && (
+              <button type="button" onClick={deleteSelectedOutcomes} className="kd-btn min-h-10 text-[13px]">
+                Seçilenleri sil ({selectedOutcomeCount})
+              </button>
+            )}
             <button type="button" onClick={() => setShowResetConfirm(true)} className="kd-btn min-h-10 text-[13px]">
               Kazanımları temizle
             </button>
@@ -593,10 +655,27 @@ export const SubjectFlowView: React.FC<Props> = ({
                       {lines.map((line, i) => {
                         const { code, rest } = splitOutcomeCode(line);
                         return (
-                          <p key={i} className="kd-outcome-text m-0">
-                            {code && <span className="kd-code-pill">{code}</span>}
-                            {rest}
-                          </p>
+                          <div key={i} className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              aria-label="Kazanımı seç"
+                              checked={(selectedOutcomeLines[key] || []).includes(i)}
+                              onChange={(e) => toggleOutcomeSelection(key, i, e.target.checked)}
+                              className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                            />
+                            <p className="kd-outcome-text m-0 flex-1">
+                              {code && <span className="kd-code-pill">{code}</span>}
+                              {rest}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => deleteSingleOutcomeLine(l.dayIndex, l.slotIndex, i)}
+                              aria-label="Kazanımı sil"
+                              className="shrink-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--muted)]"
+                            >
+                              Sil
+                            </button>
+                          </div>
                         );
                       })}
                       {state.teacherNotes[key] && (
