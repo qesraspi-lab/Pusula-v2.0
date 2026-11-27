@@ -131,16 +131,17 @@ export function App() {
     () => Array.from(new Set(groups.map((group) => group.subject))).sort((a, b) => a.localeCompare(b, "tr-TR")),
     [groups]
   );
+  const selectedBranchSubject = activeGroup?.subject || state.preferredSubject || "Matematik";
   const branchGradeOptions = useMemo(
     () => Array.from(new Set(groups
-      .filter((group) => !state.preferredSubject || group.subject.toLocaleLowerCase("tr-TR") === state.preferredSubject.toLocaleLowerCase("tr-TR"))
+      .filter((group) => group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR"))
       .map((group) => gradeFromSection(group.section))
       .filter((grade): grade is number => grade !== undefined))).sort((a, b) => a - b),
-    [groups, state.preferredSubject]
+    [groups, selectedBranchSubject]
   );
   const selectedWorkGrade = gradeFromSection(activeGroup?.section) ?? state.preferredGradeLevel ?? branchGradeOptions[0];
   const branchSectionGroups = groups.filter((group) =>
-    group.subject.toLocaleLowerCase("tr-TR") === (state.preferredSubject || activeGroup?.subject || "").toLocaleLowerCase("tr-TR")
+    group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR")
     && (selectedWorkGrade === undefined || gradeFromSection(group.section) === selectedWorkGrade)
   );
 
@@ -451,7 +452,7 @@ export function App() {
           )}
 
           {searchOpen && (
-            <SearchModal state={state} onJump={(w, gk) => { jumpToWeek(w); if (gk) setSelectedGroupKey(gk); setViewMode("ders"); }} onClose={() => setSearchOpen(false)} />
+            <SearchModal state={state} onJump={(w, gk) => { jumpToWeek(w); if (gk) handleSelectWorkGroup(gk); setViewMode("ders"); }} onClose={() => setSearchOpen(false)} />
           )}
 
           {groups.length > 0 && (
@@ -463,7 +464,7 @@ export function App() {
                 </div>
                 <div className="flex gap-1.5">
                   <button type="button" onClick={() => applyUpdate({ ...state, mode: "sinif", updatedAt: Date.now() }, "Sınıf öğretmeni görünümü seçildi")} className={`kd-btn text-xs ${state.mode === "sinif" ? "kd-btn-primary" : ""}`}>Sınıf öğretmeni</button>
-                  <button type="button" onClick={() => applyUpdate({ ...state, mode: "brans", updatedAt: Date.now() }, "Branş öğretmeni görünümü seçildi")} className={`kd-btn text-xs ${state.mode === "brans" ? "kd-btn-primary" : ""}`}>Branş öğretmeni</button>
+                  <button type="button" onClick={() => applyUpdate({ ...state, mode: "brans", preferredSubject: activeGroup?.subject || state.preferredSubject || "Matematik", preferredGradeLevel: gradeFromSection(activeGroup?.section) ?? state.preferredGradeLevel, preferredGroupKey: activeGroup?.groupKey || state.preferredGroupKey, updatedAt: Date.now() }, "Branş öğretmeni görünümü seçildi")} className={`kd-btn text-xs ${state.mode === "brans" ? "kd-btn-primary" : ""}`}>Branş öğretmeni</button>
                 </div>
               </div>
               {state.mode === "brans" ? (
@@ -482,7 +483,7 @@ export function App() {
                     Sınıf düzeyi
                     <select value={selectedWorkGrade ?? ""} onChange={(e) => {
                       const nextGrade = Number(e.target.value);
-                      const next = groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === (activeGroup?.subject || state.preferredSubject || "").toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade);
+                      const next = groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade);
                       if (next) handleSelectWorkGroup(next.groupKey);
                     }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
                       {branchGradeOptions.map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
