@@ -149,10 +149,6 @@ export function App() {
       .filter(Boolean)])).sort((a, b) => a.localeCompare(b, "tr-TR")),
     [groups, selectedWorkGrade]
   );
-  const branchSectionGroups = groups.filter((group) =>
-    group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR")
-    && gradeFromSection(group.section) === selectedWorkGrade
-  );
 
   const handleSelectWorkGroup = (groupKey: string) => {
     const group = groups.find((item) => item.groupKey === groupKey);
