@@ -4,12 +4,6 @@ import { PROGRAM_TEMPLATES, ProgramTemplate, getGradeSubjects, gradeFromSection 
 import { Kademe, MEB_2026_2027_CALENDAR, PusulaStateV3, TeacherMode, TimetableCell, getTeachingWeeks, inferGradeLevel } from "../core/schema";
 
 const DAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma"];
-const KADEME_NAMES: Record<Kademe, string> = {
-  ilkokul: "İlkokul (1–4)",
-  ortaokul: "Ortaokul (5–8)",
-  lise: "Lise (9–12)"
-};
-
 interface Props {
   state: PusulaStateV3;
   onUpdateState: (next: PusulaStateV3, undoLabel: string) => void;
@@ -40,11 +34,6 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
     () => (showAllTemplates ? PROGRAM_TEMPLATES : PROGRAM_TEMPLATES.filter((t) => t.kademe === state.kademe)),
     [showAllTemplates, state.kademe]
   );
-
-  const changeKademe = (nextKademe: Kademe) => {
-    setBrushSubject(null);
-    onUpdateState({ ...state, kademe: nextKademe, updatedAt: Date.now() }, `Kademe: ${KADEME_NAMES[nextKademe]}`);
-  };
 
   const updateGradeCatalog = (nextList: string[], label: string) => {
     const nextCatalog = { ...(state.subjectCatalogByGrade || {}), [selectedGrade]: nextList };
@@ -205,7 +194,7 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
           }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
           </select>
-        </div>>
+        </div>
         <div>
           <label className="mb-1 block text-xs font-bold uppercase text-[var(--muted)]">Çalışma Kipi</label>
           <select value={state.mode} onChange={(e) => onUpdateState({ ...state, mode: e.target.value as TeacherMode, updatedAt: Date.now() }, "Kip değişti")} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
