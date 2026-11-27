@@ -20,14 +20,14 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const totalWeeks = getTeachingWeeks(state);
 
-  const selectedGrade = state.gradeLevel ?? inferGradeLevel(state.gradeLabel) ?? (state.kademe === "ilkokul" ? 4 : state.kademe === "ortaokul" ? 5 : 9);
   const timetableGrades = state.mode === "brans"
     ? Array.from(new Set(state.timetable.flatMap((day) => day.map((cell) => gradeFromSection(cell?.section)).filter((grade): grade is number => grade !== undefined))))
     : [];
-  const catalogGrades = timetableGrades.length > 0 ? timetableGrades : [selectedGrade];
+  const stageDefaultGrade = state.kademe === "ilkokul" ? 4 : state.kademe === "ortaokul" ? 5 : 9;
+  const selectedGrade = state.gradeLevel ?? inferGradeLevel(state.gradeLabel) ?? (state.mode === "brans" ? timetableGrades[0] : undefined) ?? stageDefaultGrade;
   const kademeSubjects = useMemo(
-    () => Array.from(new Set(catalogGrades.flatMap((grade) => getGradeSubjects(grade, state.subjectCatalogByGrade)))),
-    [catalogGrades.join(","), state.subjectCatalogByGrade]
+    () => getGradeSubjects(selectedGrade, state.subjectCatalogByGrade),
+    [selectedGrade, state.subjectCatalogByGrade]
   );
 
   const visibleTemplates = useMemo(
@@ -214,7 +214,7 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
       <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="m-0 text-sm font-bold">{state.mode === "brans" && timetableGrades.length > 1 ? `${timetableGrades.sort((a,b) => a-b).join(", ")}. sınıflar` : `${selectedGrade}. Sınıf`} · Ders Havuzu (Ekle / Çıkar)</h3>
+            <h3 className="m-0 text-sm font-bold">{`${selectedGrade}. Sınıf`} · Ders Havuzu (Ekle / Çıkar)</h3>
             <p className="m-0 text-xs text-[var(--muted)]">
               İstediğin dersi ekle veya × ile çıkar; bir derse tıklayıp aşağıdaki saatlerde <strong>+</strong> ile tek tıkla yerleştir.
             </p>
