@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { getLessonDateIso, shiftGroupOutcomes } from "../core/calendarShift";
 import { getSubjectPalette, splitOutcomeCode } from "../core/mebPalette";
 import { LessonUnitGroup, PusulaStateV3, makeCellKey } from "../core/schema";
+import { clearSubjectAcrossWeeks, clearSubjectForWeek } from "../core/subjectReset";
 
 interface Props {
   state: PusulaStateV3;
@@ -26,6 +27,7 @@ export const SubjectFlowView: React.FC<Props> = ({
 }) => {
   const [editingCell, setEditingCell] = useState<{ dayIndex: number; slotIndex: number } | null>(null);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [pasteBox, setPasteBox] = useState("");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
@@ -169,6 +171,29 @@ export const SubjectFlowView: React.FC<Props> = ({
     });
     onUpdateState({ ...state, outcomes: nextOutcomes, outcomeUpdatedAt: nextTs, updatedAt: now }, `${activeGroup.subject} şubelere aktarıldı`);
     onNotify(`${week}. hafta -> ${siblingGroups.length} diğer şubeye (${count} saat) kopyalandı.`);
+  };
+
+  const resetCurrentSubject = (allWeeks: boolean) => {
+    if (!activeGroup) return;
+    const result = allWeeks
+      ? clearSubjectAcrossWeeks(state, activeGroup)
+      : clearSubjectForWeek(state, activeGroup, week);
+    if (result.removedOutcomes === 0) {
+      setShowResetConfirm(false);
+      onNotify("Seçilen kapsamda silinecek kazanım bulunamadı.");
+      return;
+    }
+    onUpdateState(
+      result.state,
+      allWeeks
+        ? `${activeGroup.displayTitle} tüm haftalar kazanım temizliği`
+        : `${activeGroup.displayTitle} ${week}. hafta kazanım temizliği`
+    );
+    setShowResetConfirm(false);
+    setEditingCell(null);
+    onNotify(allWeeks
+      ? `${result.removedOutcomes} kazanım ${result.affectedWeeks.length} haftadan temizlendi. Geri al kullanılabilir.`
+      : `${result.removedOutcomes} kazanım ${week}. haftadan temizlendi. Geri al kullanılabilir.`);
   };
 
   const copyFromPrevWeek = () => {
@@ -322,6 +347,9 @@ export const SubjectFlowView: React.FC<Props> = ({
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => setShowResetConfirm(true)} className="kd-btn min-h-10 text-[13px]">
+              Kazanımları temizle
+            </button>
             {siblingGroups.length > 0 && (
               <button type="button" onClick={copyToSiblingSections} className="kd-btn min-h-10 text-[13px]">
                 Diğer şubelere aktar ({siblingGroups.length})
@@ -334,6 +362,30 @@ export const SubjectFlowView: React.FC<Props> = ({
             )}
           </div>
         </div>
+
+        {showResetConfirm && (
+          <div className="kd-card border border-[var(--line)] p-4" role="dialog" aria-modal="true" aria-label="Ders kazanımlarını temizle">
+            <div className="flex flex-col gap-3">
+              <div>
+                <h3 className="m-0 text-base font-bold"> {activeGroup.displayTitle} kazanımlarını temizle</h3>
+                <p className="m-0 mt-1 text-sm text-[var(--muted)]">
+                  Seçilen ders ve şubenin kazanımları, öğretmen notları ve işlendi işaretleri birlikte temizlenir. Diğer dersler ve şubeler korunur. İşlem geri alınabilir.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => resetCurrentSubject(false)} className="kd-btn kd-btn-primary min-h-10 text-[13px]">
+                  Yalnız bu haftayı temizle
+                </button>
+                <button type="button" onClick={() => resetCurrentSubject(true)} className="kd-btn min-h-10 text-[13px]">
+                  Bütün haftaları temizle
+                </button>
+                <button type="button" onClick={() => setShowResetConfirm(false)} className="kd-btn min-h-10 text-[13px]">
+                  Vazgeç
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* V2 İkonik Dikey Omurgalı Kart Listesi (Kazanım hanesinde tarih/gün/saat yok) */}
         <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
