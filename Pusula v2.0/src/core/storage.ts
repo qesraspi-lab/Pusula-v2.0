@@ -21,6 +21,7 @@ export function createDefaultStateV3(): PusulaStateV3 {
     version: 3,
     kademe: tpl.kademe,
     mode: tpl.mode,
+    gradeLevel: 4,
     gradeLabel: tpl.title,
     slotsPerDay: tpl.slotsPerDay,
     maxWeek: 45,

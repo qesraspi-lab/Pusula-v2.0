@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { getLessonDateIso, shiftGroupOutcomes } from "../core/calendarShift";
 import { getSubjectPalette, splitOutcomeCode } from "../core/mebPalette";
 import { LessonUnitGroup, PusulaStateV3, makeCellKey } from "../core/schema";
+import { clearSubjectAcrossWeeks, clearSubjectForWeek } from "../core/subjectReset";
 
 interface Props {
   state: PusulaStateV3;
@@ -26,6 +27,8 @@ export const SubjectFlowView: React.FC<Props> = ({
 }) => {
   const [editingCell, setEditingCell] = useState<{ dayIndex: number; slotIndex: number } | null>(null);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [selectedOutcomeLines, setSelectedOutcomeLines] = useState<Record<string, number[]>>({});
   const [pasteBox, setPasteBox] = useState("");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
@@ -33,6 +36,7 @@ export const SubjectFlowView: React.FC<Props> = ({
 
   useEffect(() => {
     setConfirmOverwrite(false);
+    setSelectedOutcomeLines({});
   }, [week, activeGroup?.groupKey]);
 
   useEffect(() => {
@@ -78,6 +82,61 @@ export const SubjectFlowView: React.FC<Props> = ({
       { ...state, outcomes: nextOutcomes, outcomeUpdatedAt: nextTs, updatedAt: Date.now() },
       `${activeGroup.displayTitle} düzenleme`
     );
+  };
+
+  const selectedOutcomeCount = Object.values(selectedOutcomeLines).reduce((total, indexes) => total + indexes.length, 0);
+
+  const toggleOutcomeSelection = (key: string, lineIndex: number, checked: boolean) => {
+    setSelectedOutcomeLines((current) => {
+      const next = { ...current };
+      const indexes = new Set(next[key] || []);
+      if (checked) indexes.add(lineIndex);
+      else indexes.delete(lineIndex);
+      if (indexes.size > 0) next[key] = Array.from(indexes);
+      else delete next[key];
+      return next;
+    });
+  };
+
+  const deleteSingleOutcomeLine = (dayIndex: number, slotIndex: number, lineIndex: number) => {
+    const key = makeCellKey(week, dayIndex, slotIndex);
+    const current = (state.outcomes[key] || "").split("\n");
+    const nextLines = current.filter((_, index) => index !== lineIndex);
+    updateCellOutcome(dayIndex, slotIndex, nextLines.join("\n"));
+    setSelectedOutcomeLines((selected) => {
+      const next = { ...selected };
+      delete next[key];
+      return next;
+    });
+    onNotify("Kazanım silindi. Geri al kullanılabilir.");
+  };
+
+  const deleteSelectedOutcomes = () => {
+    if (selectedOutcomeCount === 0) return;
+    const nextOutcomes = { ...state.outcomes };
+    const nextTs = { ...state.outcomeUpdatedAt };
+    let removed = 0;
+    activeGroup.lessons.forEach(({ dayIndex, slotIndex }) => {
+      const key = makeCellKey(week, dayIndex, slotIndex);
+      const selected = new Set(selectedOutcomeLines[key] || []);
+      if (selected.size === 0) return;
+      const lines = (nextOutcomes[key] || "").split("\n");
+      const kept = lines.filter((_, index) => !selected.has(index));
+      removed += lines.length - kept.length;
+      if (kept.length > 0) {
+        nextOutcomes[key] = kept.join("\n");
+        nextTs[key] = Date.now();
+      } else {
+        delete nextOutcomes[key];
+        delete nextTs[key];
+      }
+    });
+    onUpdateState(
+      { ...state, outcomes: nextOutcomes, outcomeUpdatedAt: nextTs, updatedAt: Date.now() },
+      `${activeGroup.displayTitle} seçili kazanımları silme`
+    );
+    setSelectedOutcomeLines({});
+    onNotify(`${removed} seçili kazanım silindi. Geri al kullanılabilir.`);
   };
 
   const updateTeacherNote = (dayIndex: number, slotIndex: number, note: string) => {
@@ -169,6 +228,29 @@ export const SubjectFlowView: React.FC<Props> = ({
     });
     onUpdateState({ ...state, outcomes: nextOutcomes, outcomeUpdatedAt: nextTs, updatedAt: now }, `${activeGroup.subject} şubelere aktarıldı`);
     onNotify(`${week}. hafta -> ${siblingGroups.length} diğer şubeye (${count} saat) kopyalandı.`);
+  };
+
+  const resetCurrentSubject = (allWeeks: boolean) => {
+    if (!activeGroup) return;
+    const result = allWeeks
+      ? clearSubjectAcrossWeeks(state, activeGroup)
+      : clearSubjectForWeek(state, activeGroup, week);
+    if (result.removedRecords === 0) {
+      setShowResetConfirm(false);
+      onNotify("Seçilen kapsamda silinecek kazanım bulunamadı.");
+      return;
+    }
+    onUpdateState(
+      result.state,
+      allWeeks
+        ? `${activeGroup.displayTitle} tüm haftalar kazanım temizliği`
+        : `${activeGroup.displayTitle} ${week}. hafta kazanım temizliği`
+    );
+    setShowResetConfirm(false);
+    setEditingCell(null);
+    onNotify(allWeeks
+      ? `${result.removedOutcomes} kazanım ${result.affectedWeeks.length} haftadan temizlendi. Geri al kullanılabilir.`
+      : `${result.removedOutcomes} kazanım ${week}. haftadan temizlendi. Geri al kullanılabilir.`);
   };
 
   const copyFromPrevWeek = () => {
@@ -322,6 +404,14 @@ export const SubjectFlowView: React.FC<Props> = ({
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
+            {selectedOutcomeCount > 0 && (
+              <button type="button" onClick={deleteSelectedOutcomes} className="kd-btn min-h-10 text-[13px]">
+                Seçilenleri sil ({selectedOutcomeCount})
+              </button>
+            )}
+            <button type="button" onClick={() => setShowResetConfirm(true)} className="kd-btn min-h-10 text-[13px]">
+              Kazanımları temizle
+            </button>
             {siblingGroups.length > 0 && (
               <button type="button" onClick={copyToSiblingSections} className="kd-btn min-h-10 text-[13px]">
                 Diğer şubelere aktar ({siblingGroups.length})
@@ -334,6 +424,30 @@ export const SubjectFlowView: React.FC<Props> = ({
             )}
           </div>
         </div>
+
+        {showResetConfirm && (
+          <div className="kd-card border border-[var(--line)] p-4" role="dialog" aria-modal="true" aria-label="Ders kazanımlarını temizle">
+            <div className="flex flex-col gap-3">
+              <div>
+                <h3 className="m-0 text-base font-bold"> {activeGroup.displayTitle} kazanımlarını temizle</h3>
+                <p className="m-0 mt-1 text-sm text-[var(--muted)]">
+                  Seçilen ders ve şubenin kazanımları, öğretmen notları ve işlendi işaretleri birlikte temizlenir. Diğer dersler ve şubeler korunur. İşlem geri alınabilir.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => resetCurrentSubject(false)} className="kd-btn kd-btn-primary min-h-10 text-[13px]">
+                  Yalnız bu haftayı temizle
+                </button>
+                <button type="button" onClick={() => resetCurrentSubject(true)} className="kd-btn min-h-10 text-[13px]">
+                  Bütün haftaları temizle
+                </button>
+                <button type="button" onClick={() => setShowResetConfirm(false)} className="kd-btn min-h-10 text-[13px]">
+                  Vazgeç
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* V2 İkonik Dikey Omurgalı Kart Listesi (Kazanım hanesinde tarih/gün/saat yok) */}
         <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
@@ -541,10 +655,27 @@ export const SubjectFlowView: React.FC<Props> = ({
                       {lines.map((line, i) => {
                         const { code, rest } = splitOutcomeCode(line);
                         return (
-                          <p key={i} className="kd-outcome-text m-0">
-                            {code && <span className="kd-code-pill">{code}</span>}
-                            {rest}
-                          </p>
+                          <div key={i} className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              aria-label="Kazanımı seç"
+                              checked={(selectedOutcomeLines[key] || []).includes(i)}
+                              onChange={(e) => toggleOutcomeSelection(key, i, e.target.checked)}
+                              className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                            />
+                            <p className="kd-outcome-text m-0 flex-1">
+                              {code && <span className="kd-code-pill">{code}</span>}
+                              {rest}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => deleteSingleOutcomeLine(l.dayIndex, l.slotIndex, i)}
+                              aria-label="Kazanımı sil"
+                              className="shrink-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--muted)]"
+                            >
+                              Sil
+                            </button>
+                          </div>
                         );
                       })}
                       {state.teacherNotes[key] && (
