@@ -23,7 +23,7 @@ export function clearSubjectAcrossWeeks(
   let removedOutcomes = 0;
 
   const removeMatching = (map: Record<string, unknown>, key: string) => {
-    const match = /^(\\d+)\\|([0-4])\\|(\\d+)$/.exec(key);
+    const match = /^(\d+)\|([0-4])\|(\d+)$/.exec(key);
     if (!match || !coordinates.has(`${match[2]}|${match[3]}`)) return;
     affectedWeeks.add(Number(match[1]));
     if (map === nextOutcomes && typeof map[key] === "string" && (map[key] as string).trim()) {
@@ -64,7 +64,7 @@ export function clearSubjectForWeek(
   let removedOutcomes = 0;
 
   const removeMatching = (map: Record<string, unknown>, key: string) => {
-    const match = /^(\\d+)\\|([0-4])\\|(\\d+)$/.exec(key);
+    const match = /^(\d+)\|([0-4])\|(\d+)$/.exec(key);
     if (!match || Number(match[1]) !== week || !coordinates.has(`${match[2]}|${match[3]}`)) return;
     if (map === nextOutcomes && typeof map[key] === "string" && (map[key] as string).trim()) {
       removedOutcomes += 1;
