@@ -56,7 +56,7 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
   };
 
   const removeSubjectFromKademe = (subj: string) => {
-    const nextList = kademeSubjects.filter((s) => s !== subj);
+    const nextList = getGradeSubjects(selectedGrade, state.subjectCatalogByGrade).filter((s) => s !== subj);
     if (brushSubject === subj) setBrushSubject(null);
     updateGradeCatalog(nextList, `${subj} dersi ${selectedGrade}. sınıf havuzundan çıkarıldı`);
     onNotify(`${subj} ${selectedGrade}. sınıf listesinden çıkarıldı.`);
