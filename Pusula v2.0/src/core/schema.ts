@@ -184,7 +184,11 @@ export function migrateV2ToV3(raw: unknown): PusulaStateV3 | null {
       mode: src.mode === "brans" ? "brans" : "sinif",
       gradeLabel: typeof src.gradeLabel === "string" ? src.gradeLabel : undefined,
       gradeLevel: Number.isInteger(src.gradeLevel) && Number(src.gradeLevel) >= 1 && Number(src.gradeLevel) <= 12 ? Number(src.gradeLevel) : inferGradeLevel(src.gradeLabel),
-      subjectCatalogByGrade: src.subjectCatalogByGrade && typeof src.subjectCatalogByGrade === "object" ? (src.subjectCatalogByGrade as Partial<Record<number, string[]>>) : undefined,
+      subjectCatalogByGrade: src.subjectCatalogByGrade && typeof src.subjectCatalogByGrade === "object"
+        ? (src.subjectCatalogByGrade as Partial<Record<number, string[]>>)
+        : src.subjectCatalog && typeof src.subjectCatalog === "object" && Array.isArray((src.subjectCatalog as Partial<Record<Kademe, string[]>>)[src.kademe as Kademe])
+          ? { [inferGradeLevel(src.gradeLabel) ?? (src.kademe === "ortaokul" ? 5 : src.kademe === "lise" ? 9 : 4)]: (src.subjectCatalog as Partial<Record<Kademe, string[]>>)[src.kademe as Kademe] }
+          : undefined,
       schoolName: typeof src.schoolName === "string" ? src.schoolName : undefined,
       teacherName: typeof src.teacherName === "string" ? src.teacherName : undefined,
       slotsPerDay: slots,
