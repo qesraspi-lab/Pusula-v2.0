@@ -4,6 +4,11 @@ import { PROGRAM_TEMPLATES, ProgramTemplate, getGradeSubjects, gradeFromSection 
 import { Kademe, MEB_2026_2027_CALENDAR, PusulaStateV3, TeacherMode, TimetableCell, getTeachingWeeks, inferGradeLevel } from "../core/schema";
 
 const DAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma"];
+const KADEME_NAMES: Record<Kademe, string> = {
+  ilkokul: "İlkokul (1–4)",
+  ortaokul: "Ortaokul (5–8)",
+  lise: "Lise (9–12)"
+};
 interface Props {
   state: PusulaStateV3;
   onUpdateState: (next: PusulaStateV3, undoLabel: string) => void;
