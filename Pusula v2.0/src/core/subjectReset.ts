@@ -159,3 +159,81 @@ export function confirmDownloadedSubjectBackup(
   onReset(reset.nextState);
   return { status: "reset", removedCount: reset.removedCount };
 }
+
+
+export interface PendingSubjectGroupBackup {
+  groupKey: string;
+  allWeeks: boolean;
+  week: number;
+  stateSnapshot: string;
+}
+
+export type SubjectGroupBackupResetResult =
+  | { status: "reset"; removedRecords: number; removedOutcomes: number }
+  | { status: "empty" | "cancelled" | "stale" }
+  | { status: "download-started"; pending: PendingSubjectGroupBackup };
+
+/**
+ * Requires a completed backup before clearing the selected subject/section.
+ * The state snapshot prevents a delayed backup from clearing newer edits.
+ */
+export async function backupAndResetSubjectGroup(
+  state: PusulaStateV3,
+  group: LessonUnitGroup,
+  allWeeks: boolean,
+  week: number,
+  createBackup: (blob: Blob) => Promise<SubjectBackupResult>,
+  getCurrentState: () => PusulaStateV3,
+  onReset: (nextState: PusulaStateV3) => void
+): Promise<SubjectGroupBackupResetResult> {
+  const stateSnapshot = snapshotState(state);
+  const preview = allWeeks
+    ? clearSubjectAcrossWeeks(state, group)
+    : clearSubjectForWeek(state, group, week);
+  if (preview.removedRecords === 0) return { status: "empty" };
+
+  const backupResult = await createBackup(
+    new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" })
+  );
+  if (backupResult === "cancelled") return { status: "cancelled" };
+  if (backupResult === "download-started") {
+    return {
+      status: "download-started",
+      pending: { groupKey: group.groupKey, allWeeks, week, stateSnapshot }
+    };
+  }
+
+  const currentState = getCurrentState();
+  if (snapshotState(currentState) !== stateSnapshot) return { status: "stale" };
+  const reset = allWeeks
+    ? clearSubjectAcrossWeeks(currentState, group)
+    : clearSubjectForWeek(currentState, group, week);
+  if (reset.removedRecords === 0) return { status: "empty" };
+  onReset(reset.state);
+  return {
+    status: "reset",
+    removedRecords: reset.removedRecords,
+    removedOutcomes: reset.removedOutcomes
+  };
+}
+
+export function confirmDownloadedSubjectGroupBackup(
+  pending: PendingSubjectGroupBackup,
+  currentState: PusulaStateV3,
+  group: LessonUnitGroup,
+  onReset: (nextState: PusulaStateV3) => void
+): SubjectGroupBackupResetResult {
+  if (pending.groupKey !== group.groupKey || pending.stateSnapshot !== snapshotState(currentState)) {
+    return { status: "stale" };
+  }
+  const reset = pending.allWeeks
+    ? clearSubjectAcrossWeeks(currentState, group)
+    : clearSubjectForWeek(currentState, group, pending.week);
+  if (reset.removedRecords === 0) return { status: "empty" };
+  onReset(reset.state);
+  return {
+    status: "reset",
+    removedRecords: reset.removedRecords,
+    removedOutcomes: reset.removedOutcomes
+  };
+}
