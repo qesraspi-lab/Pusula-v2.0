@@ -29,7 +29,7 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
     ? Array.from(new Set(state.timetable.flatMap((day) => day.map((cell) => gradeFromSection(cell?.section)).filter((grade): grade is number => grade !== undefined))))
     : [];
   const stageDefaultGrade = state.kademe === "ilkokul" ? 4 : state.kademe === "ortaokul" ? 5 : 9;
-  const selectedGrade = state.gradeLevel ?? inferGradeLevel(state.gradeLabel) ?? (state.mode === "brans" ? timetableGrades[0] : undefined) ?? stageDefaultGrade;
+  const selectedGrade = state.preferredGradeLevel ?? state.gradeLevel ?? inferGradeLevel(state.gradeLabel) ?? (state.mode === "brans" ? timetableGrades[0] : undefined) ?? stageDefaultGrade;
   const kademeSubjects = useMemo(
     () => getGradeSubjects(selectedGrade, state.subjectCatalogByGrade),
     [selectedGrade, state.subjectCatalogByGrade]
