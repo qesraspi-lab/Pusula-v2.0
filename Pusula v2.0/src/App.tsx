@@ -96,6 +96,7 @@ export function App() {
 
   const menuRef = useRef<HTMLDivElement | null>(null);
   const importDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const settingsDetailsRef = useRef<HTMLDetailsElement | null>(null);
 
   const slotIdx = useMemo(() => {
     const idx = timeline.findIndex((s) => s.monday === activeMonday);
@@ -316,6 +317,12 @@ export function App() {
     if (slotIdx < timeline.length - 1) setActiveMonday(timeline[slotIdx + 1].monday);
   };
 
+  const openSettings = () => {
+    if (!settingsDetailsRef.current) return;
+    settingsDetailsRef.current.open = true;
+    settingsDetailsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const openSyncDrawer = () => {
     setImportSubTab("backup");
     if (importDetailsRef.current) {
@@ -478,10 +485,7 @@ export function App() {
                   const nextGrade = Number(e.target.value);
                   const nextMode = nextGrade <= 4 ? "sinif" : "brans";
                   const nextSubjects = nextGrade >= 5
-                    ? Array.from(new Set([
-                        ...getGradeSubjects(nextGrade, state.subjectCatalogByGrade),
-                        ...groups.filter((group) => gradeFromSection(group.section) === nextGrade).map((group) => group.subject)
-                      ])).sort((a, b) => a.localeCompare(b, "tr-TR"))
+                    ? getGradeSubjects(nextGrade, state.subjectCatalogByGrade)
                     : [];
                   const nextSubject = nextGrade >= 5
                     ? (nextSubjects.some((subject) => subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR")) ? selectedBranchSubject : nextSubjects[0] || "Matematik")
@@ -677,14 +681,14 @@ export function App() {
               </div>
             </section>
           ) : viewMode === "ders" ? (
-            <SubjectFlowView state={state} week={week} todayIso={todayIso} groups={workGroups} activeGroup={activeGroup} onSelectGroup={handleSelectWorkGroup} onUpdateState={applyUpdate} onNotify={notify} />
+            <SubjectFlowView state={state} week={week} todayIso={todayIso} groups={workGroups} activeGroup={activeGroup} onSelectGroup={handleSelectWorkGroup} onOpenSettings={openSettings} onUpdateState={applyUpdate} onNotify={notify} />
           ) : (
             <CockpitView state={state} week={week} dayIndex={dayIndex} onChangeDay={setDayIndex} onUpdateState={applyUpdate} onNotify={notify} />
           )}
 
-          <details className="kd-card overflow-hidden">
+          <details ref={settingsDetailsRef} className="kd-card overflow-hidden">
             <summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 py-3 text-[16px] font-bold">
-              <span>Ayarlar: 1–12. sınıf programı, şubeler ve MEB takvimi</span>
+              <span>Ders programı ve gelişmiş ayarlar</span>
               <span className="text-xs font-semibold text-[var(--muted)]">{state.slotsPerDay} saat/gün ▾</span>
             </summary>
             <div className="border-t border-[var(--line)] p-3.5">
