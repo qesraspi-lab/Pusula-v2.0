@@ -16,6 +16,9 @@ export interface PusulaStateV3 {
   teacherName?: string;
   /** Preferred branch opened by default for branch teachers. */
   preferredSubject?: string;
+  /** Last selected grade and timetable group in the work-area switcher. */
+  preferredGradeLevel?: number;
+  preferredGroupKey?: string;
   version: 3;
   kademe: Kademe;
   mode: TeacherMode;
@@ -224,6 +227,8 @@ export function migrateV2ToV3(raw: unknown): PusulaStateV3 | null {
       schoolName: typeof src.schoolName === "string" ? src.schoolName : undefined,
       teacherName: typeof src.teacherName === "string" ? src.teacherName : undefined,
       preferredSubject: typeof src.preferredSubject === "string" ? src.preferredSubject : undefined,
+      preferredGradeLevel: Number.isInteger(src.preferredGradeLevel) && Number(src.preferredGradeLevel) >= 1 && Number(src.preferredGradeLevel) <= 12 ? Number(src.preferredGradeLevel) : undefined,
+      preferredGroupKey: typeof src.preferredGroupKey === "string" ? src.preferredGroupKey : undefined,
       slotsPerDay: slots,
       maxWeek: typeof src.maxWeek === "number" ? src.maxWeek : 45,
       teachingWeeks: typeof src.teachingWeeks === "number" ? Math.min(45, Math.max(30, Math.round(src.teachingWeeks))) : undefined,
