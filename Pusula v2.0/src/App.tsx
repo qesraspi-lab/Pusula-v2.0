@@ -161,10 +161,9 @@ export function App() {
     applyUpdate({
       ...state,
       preferredGroupKey: groupKey,
-      ...(state.mode === "brans" ? {
-        preferredSubject: group.subject,
-        preferredGradeLevel: gradeFromSection(group.section) ?? state.preferredGradeLevel
-      } : {}),
+      preferredSection: group.section?.split("/")[1] || state.preferredSection || "A",
+      preferredGradeLevel: gradeFromSection(group.section) ?? state.preferredGradeLevel,
+      ...(state.mode === "brans" ? { preferredSubject: group.subject } : {}),
       updatedAt: Date.now()
     }, "Çalışma alanı seçimi kaydedildi");
   };
