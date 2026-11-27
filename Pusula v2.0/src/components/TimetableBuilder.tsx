@@ -188,31 +188,17 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5 sm:grid-cols-3">
+      <div className="flex flex-col gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <label className="mb-1 block text-xs font-bold uppercase text-[var(--muted)]">Sınıf Düzeyi</label>
-          <select value={selectedGrade} onChange={(e) => {
-            const gradeLevel = Number(e.target.value);
-            const kademe: Kademe = gradeLevel <= 4 ? "ilkokul" : gradeLevel <= 8 ? "ortaokul" : "lise";
-            setBrushSubject(null);
-            onUpdateState({ ...state, gradeLevel, kademe, updatedAt: Date.now() }, `Sınıf düzeyi: ${gradeLevel}. sınıf`);
-          }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
-          </select>
+          <p className="m-0 text-sm font-bold">{selectedGrade}. sınıf çalışma alanı</p>
+          <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">Sınıf düzeyi ve branş seçimi ana ekrandaki Çalışma Alanım bölümünden yönetilir.</p>
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-bold uppercase text-[var(--muted)]">Çalışma Kipi</label>
-          <select value={state.mode} onChange={(e) => onUpdateState({ ...state, mode: e.target.value as TeacherMode, updatedAt: Date.now() }, "Kip değişti")} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
-            <option value="sinif">Sınıf Öğretmeni (Tek Şube, Çok Ders)</option>
-            <option value="brans">Branş Öğretmeni (Çoklu Şube: 7/A, 10/B…)</option>
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-bold uppercase text-[var(--muted)]">Günde Kaç Ders Saati?</label>
+        <label className="grid min-w-[210px] gap-1 text-xs font-bold text-[var(--muted)]">
+          Günlük ders saati
           <select value={state.slotsPerDay} onChange={(e) => changeSlotsPerDay(Number(e.target.value))} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold">
             {[5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>Günde {n} Saat ({n * 5} saat/hafta)</option>)}
           </select>
-        </div>
+        </label>
       </div>
 
       {/* Kademeye Göre Ders Havuzu (Ekle / Çıkar / Hızlı Yerleştir) */}
