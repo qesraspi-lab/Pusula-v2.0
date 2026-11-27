@@ -19,6 +19,19 @@ describe("grade-aware subject catalogs", () => {
     expect(getGradeSubjects(10)).not.toEqual(getGradeSubjects(9));
   });
 
+  it("migrates legacy stage catalogs to the inferred grade without losing outcomes", () => {
+    const migrated = migrateV2ToV3({
+      ...createDefaultStateV3(),
+      gradeLevel: undefined,
+      gradeLabel: "7/A Sınıfı",
+      kademe: "ortaokul",
+      subjectCatalog: { ortaokul: ["Matematik", "Özel Ders"] },
+      outcomes: { "1|0|0": "M.7.1.1" }
+    });
+    expect(migrated?.gradeLevel).toBe(7);
+    expect(migrated?.subjectCatalogByGrade?.[7]).toEqual(["Matematik", "Özel Ders"]);
+    expect(migrated?.outcomes["1|0|0"]).toBe("M.7.1.1");
+  });
   it("recognizes multi-grade branch sections and legacy grade labels", () => {
     expect(gradeFromSection("7/A")).toBe(7);
     expect(gradeFromSection("10/B")).toBe(10);
