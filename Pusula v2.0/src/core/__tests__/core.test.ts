@@ -2,41 +2,45 @@ import { describe, expect, it } from "vitest";
 import { computeProgressReport, distributePlanToSections, rebalanceWeeklyPlan } from "../branchPlanner";
 import { buildCalendarTimeline, getAdjacentHolidayNote, getLessonDateIso, shiftGroupOutcomes } from "../calendarShift";
 import { parsePlainTextPlan } from "../docxXlsxParser";
-import { getKademeSubjects } from "../mebCatalog";
+import { getKademeSubjects, getGradeSubjects, gradeFromSection } from "../mebCatalog";
 import { splitOutcomeCode } from "../mebPalette";
 import { buildWeeklyDocxBlob, buildWeeklyXlsxBlob } from "../richExports";
-import { clearSubjectOutcomes, groupTimetableLessons, makeCellKey, migrateV2ToV3, getTeachingWeeks, sanitizeOutcomeText } from "../schema";
+import { clearSubjectOutcomes, groupTimetableLessons, makeCellKey, migrateV2ToV3, getTeachingWeeks, sanitizeOutcomeText, inferGradeLevel } from "../schema";
 import { createDefaultStateV3 } from "../storage";
 import { decodeSyncCode, encodeSyncCode } from "../syncEngine";
 
-describe("Pusula v3.0 Çekirdek Motoru", () => {
-  it("v2 verisini tek hücre kaybetmeden v3'e geçirir ve bozuk tarih/ders öneklerini temizler", () => {
-    const v2 = {
-      startMonday: "2026-09-14",
-      holidays: [{ monday: "2026-11-16", label: "Sonbahar Ara Tatili" }],
-      timetable: [
-        ["Türkçe", "Matematik", "", "", "", ""],
-        ["Türkçe", "", "", "", "", ""],
-        ["", "", "", "", "", ""],
-        ["", "", "", "", "", ""],
-        ["", "", "", "", "", ""]
-      ],
-      outcomes: {
-        "1|0|0": "T.4.1.1. Okur.",
-        "1_0_1": "14 Eylül – 18 Eylül 2026;Matematik;3;M.4.1.1.1. 4, 5 ve 6 basamaklı doğal sayıları okur ve yazar."
-      },
-      updatedAt: 1700000000000
-    };
-    const v3 = migrateV2ToV3(v2);
-    expect(v3).not.toBeNull();
-    expect(v3!.version).toBe(3);
-    expect(v3!.dayHolidays).toEqual({});
-    expect(v3!.outcomes["1|0|0"]).toBe("T.4.1.1. Okur.");
-    expect(v3!.outcomes["1|0|1"]).toBe("M.4.1.1.1. 4, 5 ve 6 basamaklı doğal sayıları okur ve yazar.");
-    expect(sanitizeOutcomeText("Sayıları okur; karşılaştırır.")).toBe("Sayıları okur; karşılaştırır.");
+describe("grade-aware subject catalogs", () => {
+  it("returns distinct subject pools for each school grade", () => {
+    expect(getGradeSubjects(4)).toContain("Sosyal Bilgiler");
+    expect(getGradeSubjects(4)).not.toContain("Hayat Bilgisi");
+    expect(getGradeSubjects(7)).toContain("Yapay Zekâ Uygulamaları");
+    expect(getGradeSubjects(7)).not.toContain("Hayat Bilgisi");
+    expect(getGradeSubjects(10)).toContain("Felsefe");
+    expect(getGradeSubjects(10)).not.toEqual(getGradeSubjects(9));
   });
 
-  it("tek dersin kazanımlarını sıfırlarken diğer derslerin verilerini korur", () => {
+  it("migrates legacy stage catalogs to the inferred grade without losing outcomes", () => {
+    const migrated = migrateV2ToV3({
+      ...createDefaultStateV3(),
+      gradeLevel: undefined,
+      gradeLabel: "7/A Sınıfı",
+      kademe: "ortaokul",
+      subjectCatalog: { ortaokul: ["Matematik", "Özel Ders"] },
+      outcomes: { "1|0|0": "M.7.1.1" }
+    });
+    expect(migrated?.gradeLevel).toBe(7);
+    expect(migrated?.subjectCatalogByGrade?.[7]).toEqual(["Matematik", "Özel Ders"]);
+    expect(migrated?.outcomes["1|0|0"]).toBe("M.7.1.1");
+  });
+  it("recognizes multi-grade branch sections and legacy grade labels", () => {
+    expect(gradeFromSection("7/A")).toBe(7);
+    expect(gradeFromSection("10/B")).toBe(10);
+    expect(inferGradeLevel("4/A Sınıfı")).toBe(4);
+    expect(inferGradeLevel("10. Sınıf")).toBe(10);
+  });
+});
+
+it("tek dersin kazanımlarını sıfırlarken diğer derslerin verilerini korur", () => {
     const st = createDefaultStateV3();
     st.timetable = [
       [{ subject: "Türkçe" }, { subject: "Matematik" }, null, null, null, null],
@@ -77,6 +81,33 @@ describe("Pusula v3.0 Çekirdek Motoru", () => {
     const result = clearSubjectOutcomes(st, "Türkçe");
     expect(result.removedCount).toBe(0);
     expect(result.nextState).toBe(st);
+  });
+
+  describe("Pusula v3.0 Çekirdek Motoru", () => {
+  it("v2 verisini tek hücre kaybetmeden v3'e geçirir ve bozuk tarih/ders öneklerini temizler", () => {
+    const v2 = {
+      startMonday: "2026-09-14",
+      holidays: [{ monday: "2026-11-16", label: "Sonbahar Ara Tatili" }],
+      timetable: [
+        ["Türkçe", "Matematik", "", "", "", ""],
+        ["Türkçe", "", "", "", "", ""],
+        ["", "", "", "", "", ""],
+        ["", "", "", "", "", ""],
+        ["", "", "", "", "", ""]
+      ],
+      outcomes: {
+        "1|0|0": "T.4.1.1. Okur.",
+        "1_0_1": "14 Eylül – 18 Eylül 2026;Matematik;3;M.4.1.1.1. 4, 5 ve 6 basamaklı doğal sayıları okur ve yazar."
+      },
+      updatedAt: 1700000000000
+    };
+    const v3 = migrateV2ToV3(v2);
+    expect(v3).not.toBeNull();
+    expect(v3!.version).toBe(3);
+    expect(v3!.dayHolidays).toEqual({});
+    expect(v3!.outcomes["1|0|0"]).toBe("T.4.1.1. Okur.");
+    expect(v3!.outcomes["1|0|1"]).toBe("M.4.1.1.1. 4, 5 ve 6 basamaklı doğal sayıları okur ve yazar.");
+    expect(sanitizeOutcomeText("Sayıları okur; karşılaştırır.")).toBe("Sayıları okur; karşılaştırır.");
   });
 
   it("CSV ve noktalı virgüllü plan satırlarından tarih/ders/saat öneklerini ayıklayıp yalnız kazanımı alır", () => {

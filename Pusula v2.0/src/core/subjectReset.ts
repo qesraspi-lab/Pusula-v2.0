@@ -1,3 +1,103 @@
+import type { LessonUnitGroup, PusulaStateV3 } from "./schema";
+
+export interface SubjectClearResult {
+  state: PusulaStateV3;
+  removedOutcomes: number;
+  removedRecords: number;
+  affectedWeeks: number[];
+}
+
+/**
+ * Clears only the timetable coordinates belonging to the selected subject/section.
+ * The operation spans every week and keeps all unrelated subjects and sections intact.
+ */
+export function clearSubjectAcrossWeeks(
+  state: PusulaStateV3,
+  group: LessonUnitGroup
+): SubjectClearResult {
+  const coordinates = new Set(group.lessons.map(({ dayIndex, slotIndex }) => `${dayIndex}|${slotIndex}`));
+  const nextOutcomes = { ...state.outcomes };
+  const nextUpdatedAt = { ...state.outcomeUpdatedAt };
+  const nextTeacherNotes = { ...state.teacherNotes };
+  const nextDoneMarks = { ...(state.doneMarks || {}) };
+  const affectedWeeks = new Set<number>();
+  let removedOutcomes = 0;
+  let removedRecords = 0;
+
+  const removeMatching = (map: Record<string, unknown>, key: string) => {
+    const match = /^(\d+)\|([0-4])\|(\d+)$/.exec(key);
+    if (!match || !coordinates.has(`${match[2]}|${match[3]}`)) return;
+    affectedWeeks.add(Number(match[1]));
+    if (map === nextOutcomes && typeof map[key] === "string" && (map[key] as string).trim()) {
+      removedOutcomes += 1;
+    }
+    if (Object.prototype.hasOwnProperty.call(map, key)) removedRecords += 1;
+    delete map[key];
+  };
+
+  Object.keys(nextOutcomes).forEach((key) => removeMatching(nextOutcomes, key));
+  Object.keys(nextUpdatedAt).forEach((key) => removeMatching(nextUpdatedAt, key));
+  Object.keys(nextTeacherNotes).forEach((key) => removeMatching(nextTeacherNotes, key));
+  Object.keys(nextDoneMarks).forEach((key) => removeMatching(nextDoneMarks, key));
+
+  return {
+    state: {
+      ...state,
+      outcomes: nextOutcomes,
+      outcomeUpdatedAt: nextUpdatedAt,
+      teacherNotes: nextTeacherNotes,
+      doneMarks: nextDoneMarks,
+      updatedAt: Date.now()
+    },
+    removedOutcomes,
+    removedRecords,
+    affectedWeeks: Array.from(affectedWeeks).sort((a, b) => a - b)
+  };
+}
+
+export function clearSubjectForWeek(
+  state: PusulaStateV3,
+  group: LessonUnitGroup,
+  week: number
+): SubjectClearResult {
+  const coordinates = new Set(group.lessons.map(({ dayIndex, slotIndex }) => `${dayIndex}|${slotIndex}`));
+  const nextOutcomes = { ...state.outcomes };
+  const nextUpdatedAt = { ...state.outcomeUpdatedAt };
+  const nextTeacherNotes = { ...state.teacherNotes };
+  const nextDoneMarks = { ...(state.doneMarks || {}) };
+  let removedOutcomes = 0;
+  let removedRecords = 0;
+
+  const removeMatching = (map: Record<string, unknown>, key: string) => {
+    const match = /^(\d+)\|([0-4])\|(\d+)$/.exec(key);
+    if (!match || Number(match[1]) !== week || !coordinates.has(`${match[2]}|${match[3]}`)) return;
+    if (map === nextOutcomes && typeof map[key] === "string" && (map[key] as string).trim()) {
+      removedOutcomes += 1;
+    }
+    if (Object.prototype.hasOwnProperty.call(map, key)) removedRecords += 1;
+    delete map[key];
+  };
+
+  Object.keys(nextOutcomes).forEach((key) => removeMatching(nextOutcomes, key));
+  Object.keys(nextUpdatedAt).forEach((key) => removeMatching(nextUpdatedAt, key));
+  Object.keys(nextTeacherNotes).forEach((key) => removeMatching(nextTeacherNotes, key));
+  Object.keys(nextDoneMarks).forEach((key) => removeMatching(nextDoneMarks, key));
+
+  return {
+    state: {
+      ...state,
+      outcomes: nextOutcomes,
+      outcomeUpdatedAt: nextUpdatedAt,
+      teacherNotes: nextTeacherNotes,
+      doneMarks: nextDoneMarks,
+      updatedAt: Date.now()
+    },
+    removedOutcomes,
+    removedRecords,
+    affectedWeeks: removedRecords > 0 ? [week] : []
+  };
+}
+
 import { clearSubjectOutcomes } from "./schema";
 import type { PusulaStateV3 } from "./schema";
 
@@ -8,7 +108,7 @@ export interface PendingSubjectBackup {
   stateSnapshot: string;
 }
 
-export type SubjectResetResult =
+export type SubjectBackupResetResult =
   | { status: "reset"; removedCount: number }
   | { status: "empty" | "cancelled" | "stale" }
   | { status: "download-started"; pending: PendingSubjectBackup };
@@ -23,7 +123,7 @@ export async function backupAndResetSubject(
   createBackup: (blob: Blob) => Promise<SubjectBackupResult>,
   getCurrentState: () => PusulaStateV3,
   onReset: (nextState: PusulaStateV3) => void
-): Promise<SubjectResetResult> {
+): Promise<SubjectBackupResetResult> {
   const stateSnapshot = snapshotState(state);
   if (clearSubjectOutcomes(state, subject).removedCount === 0) return { status: "empty" };
 
@@ -50,7 +150,7 @@ export function confirmDownloadedSubjectBackup(
   currentState: PusulaStateV3,
   subject: string,
   onReset: (nextState: PusulaStateV3) => void
-): SubjectResetResult {
+): SubjectBackupResetResult {
   if (pending.subject !== subject || pending.stateSnapshot !== snapshotState(currentState)) {
     return { status: "stale" };
   }

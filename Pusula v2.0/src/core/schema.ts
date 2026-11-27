@@ -18,6 +18,10 @@ export interface PusulaStateV3 {
   kademe: Kademe;
   mode: TeacherMode;
   gradeLabel?: string;
+  /** Explicit school grade (1–12); absent on legacy imports until inferred. */
+  gradeLevel?: number;
+  /** User-managed additions/removals scoped to an individual grade. */
+  subjectCatalogByGrade?: Partial<Record<number, string[]>>;
   slotsPerDay: number;
   maxWeek: number;
   teachingWeeks?: number;
@@ -189,6 +193,14 @@ function sanitizeOutcomesMap(rawMap: unknown): Record<string, string> {
   return out;
 }
 
+export function inferGradeLevel(label: unknown): number | undefined {
+  if (typeof label !== "string") return undefined;
+  const match = /(?:^|\D)(1[0-2]|[1-9])\s*(?:\.\s*)?(?:\/|\s*(?:sınıfı?|SINIF\b))/i.exec(label);
+  if (match) return Number(match[1]);
+  const template = /(?:^|\D)(1[0-2]|[1-9])(?:\s*[–-]\s*(?:1[0-2]|[1-9]))?\.\s*Sınıf/i.exec(label);
+  return template ? Number(template[1]) : undefined;
+}
+
 export function migrateV2ToV3(raw: unknown): PusulaStateV3 | null {
   if (!raw || typeof raw !== "object") return null;
   const src = raw as Record<string, unknown>;
@@ -201,6 +213,12 @@ export function migrateV2ToV3(raw: unknown): PusulaStateV3 | null {
       kademe: src.kademe === "ortaokul" || src.kademe === "lise" ? src.kademe : "ilkokul",
       mode: src.mode === "brans" ? "brans" : "sinif",
       gradeLabel: typeof src.gradeLabel === "string" ? src.gradeLabel : undefined,
+      gradeLevel: Number.isInteger(src.gradeLevel) && Number(src.gradeLevel) >= 1 && Number(src.gradeLevel) <= 12 ? Number(src.gradeLevel) : inferGradeLevel(src.gradeLabel),
+      subjectCatalogByGrade: src.subjectCatalogByGrade && typeof src.subjectCatalogByGrade === "object"
+        ? (src.subjectCatalogByGrade as Partial<Record<number, string[]>>)
+        : src.subjectCatalog && typeof src.subjectCatalog === "object" && Array.isArray((src.subjectCatalog as Partial<Record<Kademe, string[]>>)[src.kademe as Kademe])
+          ? { [inferGradeLevel(src.gradeLabel) ?? (src.kademe === "ortaokul" ? 5 : src.kademe === "lise" ? 9 : 4)]: (src.subjectCatalog as Partial<Record<Kademe, string[]>>)[src.kademe as Kademe] }
+          : undefined,
       schoolName: typeof src.schoolName === "string" ? src.schoolName : undefined,
       teacherName: typeof src.teacherName === "string" ? src.teacherName : undefined,
       slotsPerDay: slots,
