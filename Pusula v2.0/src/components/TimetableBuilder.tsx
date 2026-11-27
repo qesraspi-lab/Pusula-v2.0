@@ -34,13 +34,6 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
     () => getGradeSubjects(selectedGrade, state.subjectCatalogByGrade),
     [selectedGrade, state.subjectCatalogByGrade]
   );
-  const branchSubjects = useMemo(
-    () => Array.from(new Set([
-      ...kademeSubjects,
-      ...state.timetable.flatMap((day) => day.map((cell) => cell?.subject?.trim()).filter((subject): subject is string => Boolean(subject)))
-    ])).sort((a, b) => a.localeCompare(b, "tr-TR")),
-    [kademeSubjects, state.timetable]
-  );
 
   const visibleTemplates = useMemo(
     () => (showAllTemplates ? PROGRAM_TEMPLATES : PROGRAM_TEMPLATES.filter((t) => t.kademe === state.kademe)),
@@ -221,21 +214,6 @@ export const TimetableBuilder: React.FC<Props> = ({ state, onUpdateState, onOpen
           </select>
         </div>
       </div>
-
-      {state.mode === "brans" && (
-        <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3.5">
-          <label className="mb-1 block text-xs font-bold uppercase text-[var(--accent)]">Öğretmen Branşı · Varsayılan Açılış</label>
-          <select
-            value={state.preferredSubject || "Matematik"}
-            onChange={(e) => onUpdateState({ ...state, preferredSubject: e.target.value, updatedAt: Date.now() }, "Varsayılan branş güncellendi")}
-            className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm font-semibold"
-          >
-            {!branchSubjects.includes("Matematik") && <option value="Matematik">Matematik</option>}
-            {branchSubjects.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
-          </select>
-          <p className="m-0 mt-1.5 text-xs text-[var(--muted)]">Seçtiğiniz branş uygulama açıldığında otomatik seçilir. Diğer branşlara geçiş yapmaya devam edebilirsiniz.</p>
-        </div>
-      )}
 
       {/* Kademeye Göre Ders Havuzu (Ekle / Çıkar / Hızlı Yerleştir) */}
       <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
