@@ -401,30 +401,6 @@ export const SubjectFlowView: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-3">
-      {state.mode === "brans" && gradeOptions.length > 1 && (
-        <div className="kd-card flex flex-wrap items-center justify-between gap-3 p-3">
-          <div>
-            <p className="m-0 text-sm font-bold">Sınıf düzeyi</p>
-            <p className="m-0 text-xs text-[var(--muted)]">Önce sınıfı seç; yalnızca o düzeydeki ders ve şubeler gösterilir.</p>
-          </div>
-          <select
-            aria-label="Branş öğretmeni sınıf düzeyi"
-            value={selectedGrade}
-            onChange={(e) => {
-              const nextGrade = Number(e.target.value);
-              setSelectedGrade(nextGrade);
-              const firstGroup = groups.find((group) => gradeFromSection(group.section) === nextGrade);
-              if (firstGroup) {
-                onSelectGroup(firstGroup.groupKey);
-                setEditingCell(null);
-              }
-            }}
-            className="h-11 min-w-36 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-bold"
-          >
-            {gradeOptions.map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
-          </select>
-        </div>
-      )}
       {/* Yapışkan Yatay Ders/Şube Sekmeleri */}
       <nav
         role="tablist"
