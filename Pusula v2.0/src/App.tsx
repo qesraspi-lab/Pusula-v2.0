@@ -115,11 +115,23 @@ export function App() {
     [state.timetable, state.slotsPerDay]
   );
 
-  const [selectedGroupKey, setSelectedGroupKey] = useState<string>(() => groups[0]?.groupKey || "");
+  const initialPreferredSubject = init.state.preferredSubject || "Matematik";
+  const initialPreferredGroup = groups.find(
+    (group) => group.subject.toLocaleLowerCase("tr-TR") === initialPreferredSubject.toLocaleLowerCase("tr-TR")
+  );
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string>(() => initialPreferredGroup?.groupKey || groups[0]?.groupKey || "");
   const activeGroup = useMemo(
     () => groups.find((g) => g.groupKey === selectedGroupKey) || groups[0] || null,
     [groups, selectedGroupKey]
   );
+
+  useEffect(() => {
+    const preferredSubject = state.preferredSubject || "Matematik";
+    const preferredGroup = groups.find(
+      (group) => group.subject.toLocaleLowerCase("tr-TR") === preferredSubject.toLocaleLowerCase("tr-TR")
+    );
+    if (preferredGroup) setSelectedGroupKey(preferredGroup.groupKey);
+  }, [state.preferredSubject]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
