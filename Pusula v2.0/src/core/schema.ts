@@ -146,6 +146,36 @@ export function groupTimetableLessons(timetable: (TimetableCell | null)[][], slo
   return Array.from(map.values()).sort((a, b) => subjectPriority(a.subject) - subjectPriority(b.subject) || b.lessons.length - a.lessons.length || a.firstOrder - b.firstOrder);
 }
 
+export function clearSubjectOutcomes(
+  state: PusulaStateV3,
+  subjectName: string
+): { nextState: PusulaStateV3; removedCount: number } {
+  const target = subjectName.trim().toLocaleLowerCase("tr-TR");
+  if (!target) return { nextState: state, removedCount: 0 };
+
+  const removedKeys = new Set<string>();
+  for (const key of Object.keys(state.outcomes)) {
+    const match = KEY_RE.exec(key);
+    if (!match) continue;
+    const dayIndex = Number(match[2]);
+    const slotIndex = Number(match[3]);
+    const subject = state.timetable[dayIndex]?.[slotIndex]?.subject?.trim();
+    if (subject && subject.toLocaleLowerCase("tr-TR") === target) removedKeys.add(key);
+  }
+
+  if (removedKeys.size === 0) return { nextState: state, removedCount: 0 };
+
+  const outcomes = Object.fromEntries(Object.entries(state.outcomes).filter(([key]) => !removedKeys.has(key)));
+  const outcomeUpdatedAt = Object.fromEntries(
+    Object.entries(state.outcomeUpdatedAt).filter(([key]) => !removedKeys.has(key))
+  );
+
+  return {
+    nextState: { ...state, outcomes, outcomeUpdatedAt, updatedAt: Date.now() },
+    removedCount: removedKeys.size
+  };
+}
+
 function sanitizeOutcomesMap(rawMap: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!rawMap || typeof rawMap !== "object") return out;

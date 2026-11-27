@@ -1,0 +1,158 @@
+name: PowerShell validation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'BELGELER/mo-chen-yukle/**'
+      - '.github/workflows/powershell-validation.yml'
+      - 'Pusula v2.0/**'
+  push:
+    branches: [main]
+    paths:
+      - 'BELGELER/mo-chen-yukle/**'
+      - '.github/workflows/powershell-validation.yml'
+      - 'Pusula v2.0/**'
+
+permissions:
+  contents: read
+
+jobs:
+  powershell-validation:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository HEAD
+        uses: actions/checkout@v4
+        with:
+          # For PRs, test the contributor's exact head commit rather than
+          # GitHub's synthetic refs/pull/<number>/merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify and report checked-out commit
+        shell: powershell
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || 'not-a-pull-request' }}
+          WORKFLOW_EVENT_SHA: ${{ github.sha }}
+          EXPECTED_CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actualCheckoutSha = (git rev-parse HEAD).Trim()
+          Write-Host "PR head SHA: $env:PR_HEAD_SHA"
+          Write-Host "Workflow event SHA: $env:WORKFLOW_EVENT_SHA"
+          Write-Host "Expected checkout SHA: $env:EXPECTED_CHECKOUT_SHA"
+          Write-Host "Actual checkout SHA: $actualCheckoutSha"
+          if ($actualCheckoutSha -ne $env:EXPECTED_CHECKOUT_SHA) {
+            throw "Checkout SHA mismatch. Expected $env:EXPECTED_CHECKOUT_SHA but got $actualCheckoutSha."
+          }
+          Write-Host '[PASS] Checked-out commit exactly matches expected SHA.'
+
+      - name: Parse PowerShell scripts
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'BELGELER/mo-chen-yukle/check.ps1',
+            'BELGELER/mo-chen-yukle/validation.ps1',
+            'BELGELER/mo-chen-yukle/tests/Test-Validation.ps1',
+            'BELGELER/mo-chen-yukle/tests/Test-CheckerSafety.ps1'
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file),
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw "PowerShell parse failed: $file"
+            }
+            Write-Host "[PASS] PowerShell syntax: $file"
+          }
+
+      - name: Run date validation regression tests
+        shell: powershell
+        run: .\BELGELER\mo-chen-yukle\tests\Test-Validation.ps1
+
+      - name: Run checker safety integration tests
+        shell: powershell
+        run: .\BELGELER\mo-chen-yukle\tests\Test-CheckerSafety.ps1
+
+  pusula-app-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Pusula v2.0
+    steps:
+      - name: Check out exact pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Pusula v2.0/package-lock.json
+
+      - name: Install dependencies
+        id: install-dependencies
+        run: |
+          npm ci
+          git diff --exit-code -- package-lock.json
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production app
+        run: npm run build
+
+      - name: Audit all dependency vulnerabilities
+        if: always() && steps.install-dependencies.outcome == 'success'
+        run: |
+          npm audit --json > npm-audit-all.json || true
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          node <<'NODE'
+          const fs = require("node:fs");
+          const reports = [
+            ["all dependencies", "npm-audit-all.json"],
+            ["production dependencies", "npm-audit-production.json"]
+          ];
+          let blocking = false;
+          for (const [label, file] of reports) {
+            const report = JSON.parse(fs.readFileSync(file, "utf8"));
+            const counts = report.metadata?.vulnerabilities;
+            if (!counts) {
+              console.error(`[AUDIT ERROR] ${label}: npm audit report is missing vulnerability metadata.`);
+              blocking = true;
+              continue;
+            }
+            console.log(`[AUDIT] ${label}: ${JSON.stringify(counts)}`);
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              const via = (item.via || []).map((entry) =>
+                typeof entry === "string" ? entry : `${entry.title || entry.name} (${entry.url || "no advisory URL"})`
+              ).join("; ");
+              console.log(`[VULNERABILITY] ${label} | ${name}@${item.range} | severity=${item.severity} | direct=${item.isDirect} | paths=${(item.nodes || []).join(",")} | via=${via}`);
+              if (item.severity === "critical" || item.severity === "high") blocking = true;
+            }
+          }
+          if (blocking) {
+            console.error("[BLOCKED] High or critical dependency vulnerabilities remain.");
+            process.exit(1);
+          }
+          NODE
+
+      - name: Upload dependency audit reports
+        if: always() && steps.install-dependencies.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-reports
+          path: |
+            Pusula v2.0/package-lock.json
+            Pusula v2.0/npm-audit-all.json
+            Pusula v2.0/npm-audit-production.json
+          if-no-files-found: error
