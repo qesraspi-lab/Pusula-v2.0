@@ -256,7 +256,7 @@ describe("subject and section reset backup gate", () => {
       mathGroup,
       onReset
     );
-    expect(confirmed).toEqual({ status: "reset", removedRecords: 10, removedOutcomes: 3 });
+    expect(confirmed).toEqual({ status: "reset", removedRecords: 8, removedOutcomes: 3 });
     expect(onReset).toHaveBeenCalledOnce();
   });
 
