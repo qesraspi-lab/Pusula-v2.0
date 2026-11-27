@@ -30,6 +30,7 @@ import {
   renderWeeklyCanvas
 } from "./core/richExports";
 import { MEB_2026_2027_CALENDAR, PusulaStateV3, getTeachingWeeks, groupTimetableLessons } from "./core/schema";
+import { gradeFromSection } from "./core/mebCatalog";
 import { createDefaultStateV3, exportEmbeddedHtmlV3, loadStateV3, saveLocalV3, saveShadowDbV3 } from "./core/storage";
 
 const DAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma"];
@@ -116,22 +117,56 @@ export function App() {
   );
 
   const initialPreferredSubject = init.state.preferredSubject || "Matematik";
-  const initialPreferredGroup = groups.find(
-    (group) => group.subject.toLocaleLowerCase("tr-TR") === initialPreferredSubject.toLocaleLowerCase("tr-TR")
-  );
+  const initialPreferredGroup = groups.find((group) => group.groupKey === init.state.preferredGroupKey)
+    || groups.find((group) =>
+      group.subject.toLocaleLowerCase("tr-TR") === initialPreferredSubject.toLocaleLowerCase("tr-TR")
+      && (init.state.preferredGradeLevel === undefined || gradeFromSection(group.section) === init.state.preferredGradeLevel)
+    );
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>(() => initialPreferredGroup?.groupKey || groups[0]?.groupKey || "");
   const activeGroup = useMemo(
     () => groups.find((g) => g.groupKey === selectedGroupKey) || groups[0] || null,
     [groups, selectedGroupKey]
   );
+  const branchSubjects = useMemo(
+    () => Array.from(new Set(groups.map((group) => group.subject))).sort((a, b) => a.localeCompare(b, "tr-TR")),
+    [groups]
+  );
+  const branchGradeOptions = useMemo(
+    () => Array.from(new Set(groups
+      .filter((group) => !state.preferredSubject || group.subject.toLocaleLowerCase("tr-TR") === state.preferredSubject.toLocaleLowerCase("tr-TR"))
+      .map((group) => gradeFromSection(group.section))
+      .filter((grade): grade is number => grade !== undefined))).sort((a, b) => a - b),
+    [groups, state.preferredSubject]
+  );
+  const selectedWorkGrade = gradeFromSection(activeGroup?.section) ?? state.preferredGradeLevel ?? branchGradeOptions[0];
+  const branchSectionGroups = groups.filter((group) =>
+    group.subject.toLocaleLowerCase("tr-TR") === (state.preferredSubject || activeGroup?.subject || "").toLocaleLowerCase("tr-TR")
+    && (selectedWorkGrade === undefined || gradeFromSection(group.section) === selectedWorkGrade)
+  );
+
+  const handleSelectWorkGroup = (groupKey: string) => {
+    const group = groups.find((item) => item.groupKey === groupKey);
+    if (!group) return;
+    setSelectedGroupKey(groupKey);
+    applyUpdate({
+      ...state,
+      preferredGroupKey: groupKey,
+      ...(state.mode === "brans" ? {
+        preferredSubject: group.subject,
+        preferredGradeLevel: gradeFromSection(group.section) ?? state.preferredGradeLevel
+      } : {}),
+      updatedAt: Date.now()
+    }, "Çalışma alanı seçimi kaydedildi");
+  };
 
   useEffect(() => {
-    const preferredSubject = state.preferredSubject || "Matematik";
-    const preferredGroup = groups.find(
-      (group) => group.subject.toLocaleLowerCase("tr-TR") === preferredSubject.toLocaleLowerCase("tr-TR")
-    );
-    if (preferredGroup) setSelectedGroupKey(preferredGroup.groupKey);
-  }, [state.preferredSubject]);
+    const preferredGroup = groups.find((group) => group.groupKey === state.preferredGroupKey)
+      || groups.find((group) =>
+        group.subject.toLocaleLowerCase("tr-TR") === (state.preferredSubject || "Matematik").toLocaleLowerCase("tr-TR")
+        && (state.preferredGradeLevel === undefined || gradeFromSection(group.section) === state.preferredGradeLevel)
+      );
+    if (preferredGroup && preferredGroup.groupKey !== selectedGroupKey) setSelectedGroupKey(preferredGroup.groupKey);
+  }, [state.preferredGroupKey, state.preferredSubject, state.preferredGradeLevel, groups, selectedGroupKey]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -419,6 +454,60 @@ export function App() {
             <SearchModal state={state} onJump={(w, gk) => { jumpToWeek(w); if (gk) setSelectedGroupKey(gk); setViewMode("ders"); }} onClose={() => setSearchOpen(false)} />
           )}
 
+          {groups.length > 0 && (
+            <section className="kd-card grid gap-3 border border-[var(--accent)]/35 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="m-0 text-sm font-extrabold">Çalışma Alanım</p>
+                  <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">Sınıfını veya branşını seç; Pusula seçimini hatırlasın.</p>
+                </div>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => applyUpdate({ ...state, mode: "sinif", updatedAt: Date.now() }, "Sınıf öğretmeni görünümü seçildi")} className={`kd-btn text-xs ${state.mode === "sinif" ? "kd-btn-primary" : ""}`}>Sınıf öğretmeni</button>
+                  <button type="button" onClick={() => applyUpdate({ ...state, mode: "brans", updatedAt: Date.now() }, "Branş öğretmeni görünümü seçildi")} className={`kd-btn text-xs ${state.mode === "brans" ? "kd-btn-primary" : ""}`}>Branş öğretmeni</button>
+                </div>
+              </div>
+              {state.mode === "brans" ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
+                    Branş
+                    <select value={activeGroup?.subject || state.preferredSubject || "Matematik"} onChange={(e) => {
+                      const next = groups.find((group) => group.subject === e.target.value && (selectedWorkGrade === undefined || gradeFromSection(group.section) === selectedWorkGrade))
+                        || groups.find((group) => group.subject === e.target.value);
+                      if (next) handleSelectWorkGroup(next.groupKey);
+                    }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
+                      {branchSubjects.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
+                    Sınıf düzeyi
+                    <select value={selectedWorkGrade ?? ""} onChange={(e) => {
+                      const nextGrade = Number(e.target.value);
+                      const next = groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === (activeGroup?.subject || state.preferredSubject || "").toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade);
+                      if (next) handleSelectWorkGroup(next.groupKey);
+                    }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
+                      {branchGradeOptions.map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
+                    Şube
+                    <select value={activeGroup?.groupKey || ""} onChange={(e) => handleSelectWorkGroup(e.target.value)} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
+                      {branchSectionGroups.map((group) => <option key={group.groupKey} value={group.groupKey}>{group.section || "Şube belirtilmemiş"}</option>)}
+                    </select>
+                  </label>
+                </div>
+              ) : (
+                <label className="grid max-w-sm gap-1 text-xs font-bold text-[var(--muted)]">
+                  Sınıf / Şube
+                  <select value={activeGroup?.groupKey || ""} onChange={(e) => handleSelectWorkGroup(e.target.value)} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
+                    {groups.filter((group, index, all) => all.findIndex((item) => item.section === group.section) === index).map((group) => (
+                      <option key={group.section || group.groupKey} value={group.groupKey}>{group.section || "Şube belirtilmemiş"}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </section>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">{isHolidayOrPre ? "Dönem" : "Hafta"}</span>
@@ -558,7 +647,7 @@ export function App() {
               </div>
             </section>
           ) : viewMode === "ders" ? (
-            <SubjectFlowView state={state} week={week} todayIso={todayIso} groups={groups} activeGroup={activeGroup} onSelectGroup={setSelectedGroupKey} onUpdateState={applyUpdate} onNotify={notify} />
+            <SubjectFlowView state={state} week={week} todayIso={todayIso} groups={groups} activeGroup={activeGroup} onSelectGroup={handleSelectWorkGroup} onUpdateState={applyUpdate} onNotify={notify} />
           ) : (
             <CockpitView state={state} week={week} dayIndex={dayIndex} onChangeDay={setDayIndex} onUpdateState={applyUpdate} onNotify={notify} />
           )}
@@ -594,7 +683,7 @@ export function App() {
       </div>
 
       {!isHolidayOrPre && (
-        <FloatingMissingDock state={state} week={week} groups={groups} onJumpToGroup={(gk) => { setSelectedGroupKey(gk); setViewMode("ders"); }} />
+        <FloatingMissingDock state={state} week={week} groups={groups} onJumpToGroup={(gk) => { handleSelectWorkGroup(gk); setViewMode("ders"); }} />
       )}
 
       <div className="bottom-bar fixed inset-x-0 bottom-0 z-20 px-[max(14px,env(safe-area-inset-right,0px))] pt-2 pb-[calc(8px+env(safe-area-inset-bottom,0px))] pl-[max(14px,env(safe-area-inset-left,0px))]">
