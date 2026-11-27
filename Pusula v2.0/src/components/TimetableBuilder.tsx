@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { formatMonFriRange, toMondayIso } from "../core/calendarShift";
 import { PROGRAM_TEMPLATES, ProgramTemplate, getGradeSubjects, gradeFromSection } from "../core/mebCatalog";
-import { Kademe, MEB_2026_2027_CALENDAR, PusulaStateV3, TeacherMode, TimetableCell, getTeachingWeeks, inferGradeLevel } from "../core/schema";
+import { Kademe, MEB_2026_2027_CALENDAR, PusulaStateV3, TimetableCell, getTeachingWeeks, inferGradeLevel } from "../core/schema";
 
 const DAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma"];
 const KADEME_NAMES: Record<Kademe, string> = {
