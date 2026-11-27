@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDefaultStateV3 } from "../storage";
-import { backupAndResetSubject, confirmDownloadedSubjectBackup, clearSubjectAcrossWeeks, clearSubjectForWeek } from "../subjectReset";
+import { backupAndResetSubject, confirmDownloadedSubjectBackup, backupAndResetSubjectGroup, confirmDownloadedSubjectGroupBackup, clearSubjectAcrossWeeks, clearSubjectForWeek } from "../subjectReset";
 import type { SubjectBackupResult } from "../subjectReset";
 import type { LessonUnitGroup, PusulaStateV3 } from "../schema";
 
@@ -165,6 +165,117 @@ describe("subject reset backup consistency", () => {
       () => state,
       onReset
     )).rejects.toThrow("backup failed");
+    expect(onReset).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("subject and section reset backup gate", () => {
+  it("creates a backup before clearing only the selected section in the current week", async () => {
+    const backup = vi.fn().mockResolvedValue("saved" as SubjectBackupResult);
+    const onReset = vi.fn();
+    const result = await backupAndResetSubjectGroup(
+      baseState,
+      mathGroup,
+      false,
+      1,
+      backup,
+      () => baseState,
+      onReset
+    );
+
+    expect(backup).toHaveBeenCalledOnce();
+    expect(result).toEqual({ status: "reset", removedRecords: 6, removedOutcomes: 2 });
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(onReset.mock.calls[0][0].outcomes).toEqual({
+      "2|0|0": "Matematik 2",
+      "1|0|1": "Türkçe 1"
+    });
+  });
+
+  it("does not reset when backup is cancelled", async () => {
+    const onReset = vi.fn();
+    const result = await backupAndResetSubjectGroup(
+      baseState,
+      mathGroup,
+      true,
+      1,
+      async () => "cancelled",
+      () => baseState,
+      onReset
+    );
+    expect(result).toEqual({ status: "cancelled" });
+    expect(onReset).not.toHaveBeenCalled();
+  });
+
+  it("rejects a completed backup if the state changed while the backup was being saved", async () => {
+    let current = baseState;
+    let finishBackup!: (result: SubjectBackupResult) => void;
+    const backup = new Promise<SubjectBackupResult>((resolve) => { finishBackup = resolve; });
+    const onReset = vi.fn();
+    const run = backupAndResetSubjectGroup(
+      baseState,
+      mathGroup,
+      true,
+      1,
+      () => backup,
+      () => current,
+      onReset
+    );
+
+    current = {
+      ...baseState,
+      outcomes: { ...baseState.outcomes, "3|0|0": "Yeni kayıt" },
+      updatedAt: baseState.updatedAt + 1
+    };
+    finishBackup("saved");
+
+    await expect(run).resolves.toEqual({ status: "stale" });
+    expect(onReset).not.toHaveBeenCalled();
+    expect(current.outcomes["3|0|0"]).toBe("Yeni kayıt");
+  });
+
+  it("requires explicit confirmation after a classic download starts", async () => {
+    const onReset = vi.fn();
+    const prepared = await backupAndResetSubjectGroup(
+      baseState,
+      mathGroup,
+      true,
+      1,
+      async () => "download-started",
+      () => baseState,
+      onReset
+    );
+    expect(prepared.status).toBe("download-started");
+    if (prepared.status !== "download-started") throw new Error("Pending backup expected");
+
+    expect(onReset).not.toHaveBeenCalled();
+    const confirmed = confirmDownloadedSubjectGroupBackup(
+      prepared.pending,
+      baseState,
+      mathGroup,
+      onReset
+    );
+    expect(confirmed).toEqual({ status: "reset", removedRecords: 10, removedOutcomes: 3 });
+    expect(onReset).toHaveBeenCalledOnce();
+  });
+
+  it("rejects download confirmation when the section or state no longer matches", async () => {
+    const prepared = await backupAndResetSubjectGroup(
+      baseState,
+      mathGroup,
+      true,
+      1,
+      async () => "download-started",
+      () => baseState,
+      vi.fn()
+    );
+    if (prepared.status !== "download-started") throw new Error("Pending backup expected");
+
+    const changed = { ...baseState, updatedAt: baseState.updatedAt + 1 };
+    const onReset = vi.fn();
+    expect(confirmDownloadedSubjectGroupBackup(prepared.pending, changed, mathGroup, onReset))
+      .toEqual({ status: "stale" });
     expect(onReset).not.toHaveBeenCalled();
   });
 });
