@@ -48,6 +48,20 @@ describe("subject reset", () => {
     expect(result.removedOutcomes).toBe(3);
   });
 
+  it("applies cleanup when only notes or done marks exist", () => {
+    const metadataOnly: PusulaStateV3 = {
+      ...baseState,
+      outcomes: { "1|0|1": "Türkçe 1" },
+      outcomeUpdatedAt: { "1|0|1": 3 },
+      teacherNotes: { "1|0|0": "Only note" },
+      doneMarks: { "1|0|0": 10 }
+    };
+    const result = clearSubjectAcrossWeeks(metadataOnly, mathGroup);
+    expect(result.removedOutcomes).toBe(0);
+    expect(result.removedRecords).toBe(2);
+    expect(result.state.teacherNotes).toEqual({});
+    expect(result.state.doneMarks).toEqual({});
+  });
   it("clears only the selected subject in the requested week", () => {
     const result = clearSubjectForWeek(baseState, mathGroup, 1);
     expect(result.state.outcomes).toEqual({ "2|0|0": "Matematik 2" , "1|0|1": "Türkçe 1" });
