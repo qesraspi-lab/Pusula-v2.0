@@ -156,8 +156,10 @@ Mesajdaki sürüm ile dosya sürümü farklıysa işlem durur; doğru sürüm so
 
 ## 4. Tarih ve Doğrulama (DOĞRULA)
 
-- `Bugün: YYYY-MM-DD` verildiyse `(DOĞRULA: YYYY-MM-DD)` etiketlerini denetle; `Bugün` tarihi büyükse kayıt süresi geçmiş/doğrulanmamıştır: raporla, kesin gerçek gibi sunma, doğrulamadan karar/kod üretme (üretirsen "doğrulanmamış" işaretle).
-- `Bugün:` yoksa tarih varsayma; kontrolün yapılamadığını bildir. Biçim `YYYY-MM-DD` değilse veya takvimde yoksa hata raporla.
+- `Bugün: YYYY-AA-GG` verildiyse `(DOĞRULA: YYYY-AA-GG)` etiketlerini denetle; `Bugün` tarihi büyükse kayıt süresi geçmiş/doğrulanmamıştır: raporla, kesin gerçek gibi sunma, doğrulamadan karar/kod üretme (üretirsen "doğrulanmamış" işaretle).
+- `Bugün:` yoksa tarih varsayma; tarih varsayarak süre karşılaştırması yapma. Biçim `YYYY-AA-GG` değilse veya takvimde yoksa hata raporla.
+- Tarih biçimi tam olarak `YYYY-AA-GG` olmalı ve gerçek Gregoryen takvim tarihi olarak ayrıştırılabilmelidir; örneğin `2026-02-30` geçersizdir. `check.ps1` başlık `Tarih` ve `ONAYLI` dosyadaki `Onay` alanını da aynı takvim kuralıyla doğrular.
+- `(DOĞRULA: ...)` etiketi varsa eksik ayraç, boş değer, yanlış biçim veya imkânsız tarih hata sayılır; geçerli ama geçmiş tarih uyarı üretir. Etiket yoksa hata üretilmez.
 - Tarih kontrolü bilginin hâlâ doğru olduğunu kanıtlamaz; dış bilgi için ayrıca doğrulama gerekir.
 
 ---
@@ -212,7 +214,10 @@ Arşivlenemez: `[KESİN]`, `[DOĞRULANDI]`, `[VARSAYIM]`, `[DENENECEK]`, açık 
 
 ## 6. Doğrulama Aracı
 
-- `check.ps1` bu belgedeki biçim kurallarını denetler: kimlik, işaret, zorunlu bölümler, sayaçlar, kimlik tekrarı/boşluğu, bozuk kayıt satırları, `Taban < Sürüm`, Bölüm 8 sınırı, `[KESİN]` kaynağı, olası gizli bilgi, test koşumu.
+- `check.ps1` bu belgedeki biçim kurallarını denetler: kimlik, işaret, zorunlu bölümler, sayaçlar, kimlik tekrarı/boşluğu, bozuk kayıt satırları, `Taban < Sürüm`, Bölüm 8 sınırı, `[KESİN]` kaynağı, olası gizli bilgi ve Python lint/derleme.
+- **Testler varsayılan olarak engellidir.** Test dosyası veya `tests` klasörü varsa `check.ps1`, `-AllowUnisolatedTests` parametresi verilmeden hiçbir test komutu çalıştırmaz ve hata kodu döndürür. `-AllowNoTests` yalnız test bulunmaması durumunu ele alır; izolasyon engelini aşmaz. `-AllowUnisolatedTests`, izolasyonun kanıtlandığı anlamına gelmez; yetkili kullanıcının işbirlikçi izolasyon riskini açıkça kabul etmesidir.
+- Yetkili kullanıcı bu parametreyi verdiğinde `MOCHEN_TEST_MODE=1` ve `MOCHEN_TEST_DATA_DIR` testlere aktarılır. Test kodu geçici dosya/veritabanı kullanmak için bu değişkenleri açıkça uygulamalıdır. `PYTHONPYCACHEPREFIX` geçici alana yönlendirilir. Bu yöntem güvenlik sandbox'ı değildir; keyfi dosya, ağ, süreç veya harici servis yan etkilerini engellemez.
+- Ortam değişkenlerinin geri yüklenmesi ve geçici dizinin temizlenmesi `try/finally` içindedir. Tarih doğrulama işlevleri `validation.ps1` dosyasındadır; `tests/Test-Validation.ps1` yedi tarih regresyon senaryosunu; `tests/Test-CheckerSafety.ps1` varsayılan test engelini ve başarısız test sonrası geçici alan temizliğini doğrular. `.github/workflows/powershell-validation.yml`, Windows üzerinde PowerShell sözdizimini ve her iki test paketini PR’larda denetler.
 - `.\check.ps1 -DurumOnly -Compare onceki_DURUM.md` önceki sürümle karşılaştırır: silinen K/AÇ kaydını ve `Eskiden/Şimdi` notu olmadan değişen `[KESİN]/[DOĞRULANDI]` kaydını hata sayar.
 - **Araç ile sohbet içi asistan farkı:** §3.2'deki UYAR maddelerini (sayaç uyuşmazlığı, K boşluğu, Bölüm 8 sınırı) `check.ps1` hata sayar ve `exit 1` verir; bu, ölçüm yapabilen aracın katı olmasıdır. Terminali olmayan asistan aynı maddelerde kilitlenmez, uyarır ve devam eder. İkisi çelişmez: asistan uyarır, araç kapıyı kapatır.
 - **Aracın denetleyemedikleri:** `[DOĞRULANDI]` kaydın kanıtının gerçekten var olması, `Eskiden/Şimdi/Gerekçe` notunun doğruluğu, kullanıcı onayının gerçekliği ve kayıt içeriğinin doğruluğu. Bunlar §1.3 ve §1.4 uyarınca insanın ve asistanın sorumluluğunda kalır.

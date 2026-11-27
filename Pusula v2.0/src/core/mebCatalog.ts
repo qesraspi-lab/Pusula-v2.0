@@ -66,6 +66,42 @@ export const SUBJECT_CATALOG_BY_KADEME: Record<Kademe, string[]> = {
   ]
 };
 
+
+/**
+ * Grade-specific course pools.
+ * Grades 1–8 follow the MEB primary/lower-secondary weekly schedule.
+ * Grades 9–12 use the 2025 Anadolu Lisesi schedule as a general-high-school
+ * baseline; school-type-specific and elective courses remain user-addable.
+ */
+export const SUBJECT_CATALOG_BY_GRADE: Record<number, string[]> = {
+  1: ["Türkçe", "Matematik", "Hayat Bilgisi", "Beden Eğitimi ve Oyun", "Görsel Sanatlar", "Müzik", "Serbest Etkinlikler"],
+  2: ["Türkçe", "Matematik", "Hayat Bilgisi", "Yabancı Dil", "Beden Eğitimi ve Oyun", "Görsel Sanatlar", "Müzik", "Serbest Etkinlikler"],
+  3: ["Türkçe", "Matematik", "Hayat Bilgisi", "Fen Bilimleri", "Yabancı Dil", "Beden Eğitimi ve Oyun", "Görsel Sanatlar", "Müzik", "Serbest Etkinlikler"],
+  4: ["Türkçe", "Matematik", "Fen Bilimleri", "Sosyal Bilgiler", "Yabancı Dil", "Din Kültürü ve Ahlak Bilgisi", "Beden Eğitimi ve Oyun", "Görsel Sanatlar", "Müzik", "İnsan Hakları, Yurttaşlık ve Demokrasi", "Trafik Güvenliği"],
+  5: ["Türkçe", "Matematik", "Fen Bilimleri", "Sosyal Bilgiler", "Yabancı Dil", "Din Kültürü ve Ahlak Bilgisi", "Beden Eğitimi ve Spor", "Görsel Sanatlar", "Müzik", "Bilişim Teknolojileri ve Yazılım", "Robotik Kodlama", "Proje Tasarımı ve Uygulamaları", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Temel Dinî Bilgiler", "Görgü Kuralları ve Nezaket", "Okuma Becerileri", "Yazarlık ve Yazma Becerileri"],
+  6: ["Türkçe", "Matematik", "Fen Bilimleri", "Sosyal Bilgiler", "Yabancı Dil", "Din Kültürü ve Ahlak Bilgisi", "Beden Eğitimi ve Spor", "Görsel Sanatlar", "Müzik", "Bilişim Teknolojileri ve Yazılım", "Robotik Kodlama", "Proje Tasarımı ve Uygulamaları", "Medya Okuryazarlığı", "Afet Bilinci", "Yapay Zekâ Uygulamaları", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Temel Dinî Bilgiler", "Görgü Kuralları ve Nezaket", "Okuma Becerileri", "Yazarlık ve Yazma Becerileri"],
+  7: ["Türkçe", "Matematik", "Fen Bilimleri", "Sosyal Bilgiler", "Yabancı Dil", "Din Kültürü ve Ahlak Bilgisi", "Beden Eğitimi ve Spor", "Görsel Sanatlar", "Müzik", "Teknoloji ve Tasarım", "Yapay Zekâ Uygulamaları", "Medya Okuryazarlığı", "Afet Bilinci", "Proje Tasarımı ve Uygulamaları", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Temel Dinî Bilgiler", "Görgü Kuralları ve Nezaket", "Düşünme Eğitimi", "Yazarlık ve Yazma Becerileri"],
+  8: ["Türkçe", "Matematik", "Fen Bilimleri", "T.C. İnkılap Tarihi ve Atatürkçülük", "Yabancı Dil", "Din Kültürü ve Ahlak Bilgisi", "Beden Eğitimi ve Spor", "Görsel Sanatlar", "Müzik", "Teknoloji ve Tasarım", "Yapay Zekâ Uygulamaları", "Medya Okuryazarlığı", "Afet Bilinci", "Proje Tasarımı ve Uygulamaları", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Temel Dinî Bilgiler", "Görgü Kuralları ve Nezaket", "Düşünme Eğitimi", "Yazarlık ve Yazma Becerileri"],
+  9: ["Türk Dili ve Edebiyatı", "Din Kültürü ve Ahlak Bilgisi", "Tarih", "Coğrafya", "Matematik", "Fizik", "Kimya", "Biyoloji", "Birinci Yabancı Dil", "Beden Eğitimi ve Spor", "Görsel Sanatlar/Müzik", "Sağlık Bilgisi ve Trafik Kültürü", "Bilişim Teknolojileri ve Yazılım", "Seçmeli Matematik", "Seçmeli İkinci Yabancı Dil", "Osmanlı Türkçesi", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Adabımuaşeret", "Rehberlik ve Yönlendirme"],
+  10: ["Türk Dili ve Edebiyatı", "Din Kültürü ve Ahlak Bilgisi", "Tarih", "Coğrafya", "Matematik", "Fizik", "Kimya", "Biyoloji", "Felsefe", "Birinci Yabancı Dil", "Beden Eğitimi ve Spor", "Görsel Sanatlar/Müzik", "Bilişim Teknolojileri ve Yazılım", "Seçmeli Matematik", "Seçmeli İkinci Yabancı Dil", "Osmanlı Türkçesi", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Adabımuaşeret", "Rehberlik ve Yönlendirme"],
+  11: ["Türk Dili ve Edebiyatı", "Din Kültürü ve Ahlak Bilgisi", "Tarih", "Felsefe", "Birinci Yabancı Dil", "Beden Eğitimi ve Spor", "Görsel Sanatlar/Müzik", "Seçmeli Matematik", "Temel Matematik", "Seçmeli Fizik", "Seçmeli Kimya", "Seçmeli Biyoloji", "Seçmeli Tarih", "Seçmeli Coğrafya", "Psikoloji", "Sosyoloji", "Mantık", "Çağdaş Türk ve Dünya Tarihi", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Rehberlik ve Yönlendirme"],
+  12: ["Türk Dili ve Edebiyatı", "Din Kültürü ve Ahlak Bilgisi", "T.C. İnkılap Tarihi ve Atatürkçülük", "Birinci Yabancı Dil", "Seçmeli Matematik", "Temel Matematik", "Seçmeli Fizik", "Seçmeli Kimya", "Seçmeli Biyoloji", "Seçmeli Türk Dili ve Edebiyatı", "Seçmeli Tarih", "Seçmeli Coğrafya", "Çağdaş Türk ve Dünya Tarihi", "Psikoloji", "Sosyoloji", "Mantık", "Kur'an-ı Kerim", "Peygamberimizin Hayatı", "Rehberlik ve Yönlendirme"]
+};
+
+export function getGradeSubjects(
+  grade: number,
+  customByGrade?: Partial<Record<number, string[]>>
+): string[] {
+  const custom = customByGrade?.[grade];
+  return Array.isArray(custom) ? custom : (SUBJECT_CATALOG_BY_GRADE[grade] || []);
+}
+
+export function gradeFromSection(section?: string): number | undefined {
+  if (!section) return undefined;
+  const match = /^\s*(1[0-2]|[1-9])\s*\//.exec(section);
+  return match ? Number(match[1]) : undefined;
+}
+
 export function getKademeSubjects(
   kademe: Kademe,
   customCatalog?: Partial<Record<Kademe, string[]>>

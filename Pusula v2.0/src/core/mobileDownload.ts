@@ -6,11 +6,13 @@ export function isMobileOrTablet(): boolean {
   );
 }
 
+export type BackupResult = "saved" | "shared" | "download-started" | "cancelled";
+
 export async function shareOrDownloadBlob(
   blob: Blob,
   filename: string,
   onNotify?: (msg: string) => void
-): Promise<void> {
+): Promise<BackupResult> {
   if (isMobileOrTablet() && typeof File !== "undefined" && typeof navigator.share === "function") {
     try {
       const file = new File([blob], filename, {
@@ -18,13 +20,41 @@ export async function shareOrDownloadBlob(
       });
       if (!navigator.canShare || navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: filename });
-        onNotify?.("Dosya paylaşıldı / kaydedildi.");
-        return;
+        onNotify?.("Dosya paylaşımı tamamlandı.");
+        return "shared";
       }
     } catch (err) {
       if (err && typeof err === "object" && "name" in err && (err as { name: string }).name === "AbortError") {
-        return;
+        return "cancelled";
       }
+      // Diğer paylaşım hatalarında güvenli indirme seçeneklerine geçilir.
+    }
+  }
+
+  const savePicker = typeof window !== "undefined"
+    ? (window as Window & {
+        showSaveFilePicker?: (options: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<{
+          createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+        }>;
+      }).showSaveFilePicker
+    : undefined;
+
+  if (savePicker) {
+    try {
+      const handle = await savePicker({
+        suggestedName: filename,
+        types: [{ description: "JSON yedek", accept: { "application/json": [".json"] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      onNotify?.("Yedek dosyası kaydedildi.");
+      return "saved";
+    } catch (err) {
+      if (err && typeof err === "object" && "name" in err && (err as { name: string }).name === "AbortError") {
+        return "cancelled";
+      }
+      throw err;
     }
   }
 
@@ -43,4 +73,5 @@ export async function shareOrDownloadBlob(
       // yoksay
     }
   }, 60000);
+  return "download-started";
 }

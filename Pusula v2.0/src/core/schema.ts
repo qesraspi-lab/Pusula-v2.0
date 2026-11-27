@@ -18,6 +18,10 @@ export interface PusulaStateV3 {
   kademe: Kademe;
   mode: TeacherMode;
   gradeLabel?: string;
+  /** Explicit school grade (1–12); absent on legacy imports until inferred. */
+  gradeLevel?: number;
+  /** User-managed additions/removals scoped to an individual grade. */
+  subjectCatalogByGrade?: Partial<Record<number, string[]>>;
   slotsPerDay: number;
   maxWeek: number;
   teachingWeeks?: number;
@@ -146,6 +150,36 @@ export function groupTimetableLessons(timetable: (TimetableCell | null)[][], slo
   return Array.from(map.values()).sort((a, b) => subjectPriority(a.subject) - subjectPriority(b.subject) || b.lessons.length - a.lessons.length || a.firstOrder - b.firstOrder);
 }
 
+export function clearSubjectOutcomes(
+  state: PusulaStateV3,
+  subjectName: string
+): { nextState: PusulaStateV3; removedCount: number } {
+  const target = subjectName.trim().toLocaleLowerCase("tr-TR");
+  if (!target) return { nextState: state, removedCount: 0 };
+
+  const removedKeys = new Set<string>();
+  for (const key of Object.keys(state.outcomes)) {
+    const match = KEY_RE.exec(key);
+    if (!match) continue;
+    const dayIndex = Number(match[2]);
+    const slotIndex = Number(match[3]);
+    const subject = state.timetable[dayIndex]?.[slotIndex]?.subject?.trim();
+    if (subject && subject.toLocaleLowerCase("tr-TR") === target) removedKeys.add(key);
+  }
+
+  if (removedKeys.size === 0) return { nextState: state, removedCount: 0 };
+
+  const outcomes = Object.fromEntries(Object.entries(state.outcomes).filter(([key]) => !removedKeys.has(key)));
+  const outcomeUpdatedAt = Object.fromEntries(
+    Object.entries(state.outcomeUpdatedAt).filter(([key]) => !removedKeys.has(key))
+  );
+
+  return {
+    nextState: { ...state, outcomes, outcomeUpdatedAt, updatedAt: Date.now() },
+    removedCount: removedKeys.size
+  };
+}
+
 function sanitizeOutcomesMap(rawMap: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!rawMap || typeof rawMap !== "object") return out;
@@ -157,6 +191,14 @@ function sanitizeOutcomesMap(rawMap: unknown): Record<string, string> {
     if (cleaned) out[normKey] = cleaned;
   }
   return out;
+}
+
+export function inferGradeLevel(label: unknown): number | undefined {
+  if (typeof label !== "string") return undefined;
+  const match = /(?:^|\D)(1[0-2]|[1-9])\s*(?:\.\s*)?(?:\/|\s*(?:sınıfı?|SINIF\b))/i.exec(label);
+  if (match) return Number(match[1]);
+  const template = /(?:^|\D)(1[0-2]|[1-9])(?:\s*[–-]\s*(?:1[0-2]|[1-9]))?\.\s*Sınıf/i.exec(label);
+  return template ? Number(template[1]) : undefined;
 }
 
 export function migrateV2ToV3(raw: unknown): PusulaStateV3 | null {
@@ -171,6 +213,12 @@ export function migrateV2ToV3(raw: unknown): PusulaStateV3 | null {
       kademe: src.kademe === "ortaokul" || src.kademe === "lise" ? src.kademe : "ilkokul",
       mode: src.mode === "brans" ? "brans" : "sinif",
       gradeLabel: typeof src.gradeLabel === "string" ? src.gradeLabel : undefined,
+      gradeLevel: Number.isInteger(src.gradeLevel) && Number(src.gradeLevel) >= 1 && Number(src.gradeLevel) <= 12 ? Number(src.gradeLevel) : inferGradeLevel(src.gradeLabel),
+      subjectCatalogByGrade: src.subjectCatalogByGrade && typeof src.subjectCatalogByGrade === "object"
+        ? (src.subjectCatalogByGrade as Partial<Record<number, string[]>>)
+        : src.subjectCatalog && typeof src.subjectCatalog === "object" && Array.isArray((src.subjectCatalog as Partial<Record<Kademe, string[]>>)[src.kademe as Kademe])
+          ? { [inferGradeLevel(src.gradeLabel) ?? (src.kademe === "ortaokul" ? 5 : src.kademe === "lise" ? 9 : 4)]: (src.subjectCatalog as Partial<Record<Kademe, string[]>>)[src.kademe as Kademe] }
+          : undefined,
       schoolName: typeof src.schoolName === "string" ? src.schoolName : undefined,
       teacherName: typeof src.teacherName === "string" ? src.teacherName : undefined,
       slotsPerDay: slots,

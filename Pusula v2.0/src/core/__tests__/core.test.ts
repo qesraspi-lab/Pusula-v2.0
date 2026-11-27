@@ -2,14 +2,88 @@ import { describe, expect, it } from "vitest";
 import { computeProgressReport, distributePlanToSections, rebalanceWeeklyPlan } from "../branchPlanner";
 import { buildCalendarTimeline, getAdjacentHolidayNote, getLessonDateIso, shiftGroupOutcomes } from "../calendarShift";
 import { parsePlainTextPlan } from "../docxXlsxParser";
-import { getKademeSubjects } from "../mebCatalog";
+import { getKademeSubjects, getGradeSubjects, gradeFromSection } from "../mebCatalog";
 import { splitOutcomeCode } from "../mebPalette";
 import { buildWeeklyDocxBlob, buildWeeklyXlsxBlob } from "../richExports";
-import { groupTimetableLessons, makeCellKey, migrateV2ToV3, getTeachingWeeks, sanitizeOutcomeText } from "../schema";
+import { clearSubjectOutcomes, groupTimetableLessons, makeCellKey, migrateV2ToV3, getTeachingWeeks, sanitizeOutcomeText, inferGradeLevel } from "../schema";
 import { createDefaultStateV3 } from "../storage";
 import { decodeSyncCode, encodeSyncCode } from "../syncEngine";
 
-describe("Pusula v3.0 Çekirdek Motoru", () => {
+describe("grade-aware subject catalogs", () => {
+  it("returns distinct subject pools for each school grade", () => {
+    expect(getGradeSubjects(4)).toContain("Sosyal Bilgiler");
+    expect(getGradeSubjects(4)).not.toContain("Hayat Bilgisi");
+    expect(getGradeSubjects(7)).toContain("Yapay Zekâ Uygulamaları");
+    expect(getGradeSubjects(7)).not.toContain("Hayat Bilgisi");
+    expect(getGradeSubjects(10)).toContain("Felsefe");
+    expect(getGradeSubjects(10)).not.toEqual(getGradeSubjects(9));
+  });
+
+  it("migrates legacy stage catalogs to the inferred grade without losing outcomes", () => {
+    const migrated = migrateV2ToV3({
+      ...createDefaultStateV3(),
+      gradeLevel: undefined,
+      gradeLabel: "7/A Sınıfı",
+      kademe: "ortaokul",
+      subjectCatalog: { ortaokul: ["Matematik", "Özel Ders"] },
+      outcomes: { "1|0|0": "M.7.1.1" }
+    });
+    expect(migrated?.gradeLevel).toBe(7);
+    expect(migrated?.subjectCatalogByGrade?.[7]).toEqual(["Matematik", "Özel Ders"]);
+    expect(migrated?.outcomes["1|0|0"]).toBe("M.7.1.1");
+  });
+  it("recognizes multi-grade branch sections and legacy grade labels", () => {
+    expect(gradeFromSection("7/A")).toBe(7);
+    expect(gradeFromSection("10/B")).toBe(10);
+    expect(inferGradeLevel("4/A Sınıfı")).toBe(4);
+    expect(inferGradeLevel("10. Sınıf")).toBe(10);
+  });
+});
+
+it("tek dersin kazanımlarını sıfırlarken diğer derslerin verilerini korur", () => {
+    const st = createDefaultStateV3();
+    st.timetable = [
+      [{ subject: "Türkçe" }, { subject: "Matematik" }, null, null, null, null],
+      [{ subject: "Türkçe" }, null, null, null, null, null],
+      [null, null, null, null, null, null],
+      [null, null, null, null, null, null],
+      [null, null, null, null, null, null]
+    ];
+    st.outcomes = {
+      "1|0|0": "Türkçe kazanımı",
+      "1|0|1": "Matematik kazanımı",
+      "2|1|0": "Başka hafta Türkçe kazanımı",
+      "3|4|0": "Eşleşmeyen eski kayıt"
+    };
+    st.outcomeUpdatedAt = {
+      "1|0|0": 100,
+      "1|0|1": 200,
+      "2|1|0": 300,
+      "3|4|0": 400
+    };
+
+    const result = clearSubjectOutcomes(st, "türkçe");
+
+    expect(result.removedCount).toBe(2);
+    expect(result.nextState.outcomes).toEqual({
+      "1|0|1": "Matematik kazanımı",
+      "3|4|0": "Eşleşmeyen eski kayıt"
+    });
+    expect(result.nextState.outcomeUpdatedAt).toEqual({
+      "1|0|1": 200,
+      "3|4|0": 400
+    });
+    expect(st.outcomes["1|0|0"]).toBe("Türkçe kazanımı");
+  });
+
+  it("seçilen derste kayıt yoksa mevcut durumu değiştirmez", () => {
+    const st = createDefaultStateV3();
+    const result = clearSubjectOutcomes(st, "Türkçe");
+    expect(result.removedCount).toBe(0);
+    expect(result.nextState).toBe(st);
+  });
+
+  describe("Pusula v3.0 Çekirdek Motoru", () => {
   it("v2 verisini tek hücre kaybetmeden v3'e geçirir ve bozuk tarih/ders öneklerini temizler", () => {
     const v2 = {
       startMonday: "2026-09-14",
