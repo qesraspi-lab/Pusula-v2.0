@@ -22,6 +22,8 @@ export function createDefaultStateV3(): PusulaStateV3 {
     kademe: tpl.kademe,
     mode: tpl.mode,
     preferredSubject: "Matematik",
+    preferredGradeLevel: 4,
+    preferredSection: "A",
     gradeLevel: 4,
     gradeLabel: tpl.title,
     slotsPerDay: tpl.slotsPerDay,
