@@ -129,25 +129,12 @@ export function App() {
   );
   const selectedBranchSubject = state.preferredSubject || activeGroup?.subject || "Matematik";
   const selectedWorkGrade = state.preferredGradeLevel ?? gradeFromSection(activeGroup?.section) ?? (state.mode === "brans" ? 5 : 4);
-  const branchSubjects = useMemo(
-    () => Array.from(new Set(Array.from({ length: 8 }, (_, index) => index + 5)
-      .flatMap((grade) => getGradeSubjects(grade, state.subjectCatalogByGrade))
-      .concat(groups.map((group) => group.subject)))).sort((a, b) => a.localeCompare(b, "tr-TR")),
-    [groups, state.subjectCatalogByGrade]
-  );
-  const branchGradeOptions = useMemo(
-    () => Array.from({ length: 8 }, (_, index) => index + 5)
-      .filter((grade) => getGradeSubjects(grade, state.subjectCatalogByGrade)
-        .some((subject) => subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR"))
-        || groups.some((group) => group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === grade)),
-    [groups, selectedBranchSubject, state.subjectCatalogByGrade]
-  );
-  const sectionOptions = useMemo(
-    () => Array.from(new Set(["A", "B", "C", "D", "E", "F", ...groups
-      .filter((group) => gradeFromSection(group.section) === selectedWorkGrade)
-      .map((group) => group.section?.split("/")[1] || "")
-      .filter(Boolean)])).sort((a, b) => a.localeCompare(b, "tr-TR")),
-    [groups, selectedWorkGrade]
+  const availableSubjectsForGrade = useMemo(
+    () => Array.from(new Set([
+      ...getGradeSubjects(selectedWorkGrade, state.subjectCatalogByGrade),
+      ...groups.filter((group) => gradeFromSection(group.section) === selectedWorkGrade).map((group) => group.subject)
+    ])).sort((a, b) => a.localeCompare(b, "tr-TR")),
+    [groups, selectedWorkGrade, state.subjectCatalogByGrade]
   );
 
   const handleSelectWorkGroup = (groupKey: string) => {
@@ -460,85 +447,73 @@ export function App() {
           )}
 
           <section className="kd-card grid gap-3 border border-[var(--accent)]/35 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="m-0 text-sm font-extrabold">Çalışma Alanım</p>
-                <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">Öğretmen türünü, branşını ve sınıfını buradan belirleyebilirsin.</p>
-              </div>
-              <div className="flex gap-1.5">
-                <button type="button" onClick={() => applyUpdate({ ...state, mode: "sinif", kademe: "ilkokul", preferredGradeLevel: state.preferredGradeLevel && state.preferredGradeLevel <= 4 ? state.preferredGradeLevel : 4, preferredSection: state.preferredSection || "A", updatedAt: Date.now() }, "Sınıf öğretmeni görünümü seçildi")} className={`kd-btn text-xs ${state.mode === "sinif" ? "kd-btn-primary" : ""}`}>Sınıf öğretmeni</button>
-                <button type="button" onClick={() => applyUpdate({ ...state, mode: "brans", kademe: (state.preferredGradeLevel ?? 5) >= 9 ? "lise" : "ortaokul", preferredGradeLevel: state.preferredGradeLevel && state.preferredGradeLevel >= 5 ? state.preferredGradeLevel : 5, preferredSubject: state.preferredSubject || "Matematik", preferredSection: state.preferredSection || "A", updatedAt: Date.now() }, "Branş öğretmeni görünümü seçildi")} className={`kd-btn text-xs ${state.mode === "brans" ? "kd-btn-primary" : ""}`}>Branş öğretmeni</button>
-              </div>
+            <div>
+              <p className="m-0 text-sm font-extrabold">Çalışma Alanım</p>
+              <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">Önce sınıf düzeyini, ardından gerekiyorsa branşını seç.</p>
             </div>
-            {state.mode === "brans" ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className={`grid grid-cols-1 gap-2 ${selectedWorkGrade >= 5 ? "sm:grid-cols-2" : ""}`}>
+              <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
+                Sınıf düzeyi
+                <select value={selectedWorkGrade} onChange={(e) => {
+                  const nextGrade = Number(e.target.value);
+                  const nextMode = nextGrade <= 4 ? "sinif" : "brans";
+                  const nextSubjects = nextGrade >= 5
+                    ? Array.from(new Set([
+                        ...getGradeSubjects(nextGrade, state.subjectCatalogByGrade),
+                        ...groups.filter((group) => gradeFromSection(group.section) === nextGrade).map((group) => group.subject)
+                      ])).sort((a, b) => a.localeCompare(b, "tr-TR"))
+                    : [];
+                  const nextSubject = nextGrade >= 5
+                    ? (nextSubjects.some((subject) => subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR")) ? selectedBranchSubject : nextSubjects[0] || "Matematik")
+                    : state.preferredSubject;
+                  const nextGroup = nextGrade >= 5
+                    ? groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === (nextSubject || "").toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade)
+                    : groups.find((group) => gradeFromSection(group.section) === nextGrade);
+                  if (nextGroup) setSelectedGroupKey(nextGroup.groupKey);
+                  applyUpdate({
+                    ...state,
+                    mode: nextMode,
+                    kademe: nextGrade <= 4 ? "ilkokul" : nextGrade <= 8 ? "ortaokul" : "lise",
+                    preferredGradeLevel: nextGrade,
+                    ...(nextGrade <= 4 ? { gradeLevel: nextGrade } : { preferredSubject: nextSubject }),
+                    preferredGroupKey: nextGroup?.groupKey,
+                    updatedAt: Date.now()
+                  }, "Sınıf düzeyi seçimi kaydedildi");
+                }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
+                  <optgroup label="İlkokul">
+                    {[1, 2, 3, 4].map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
+                  </optgroup>
+                  <optgroup label="Ortaokul">
+                    {[5, 6, 7, 8].map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
+                  </optgroup>
+                  <optgroup label="Lise">
+                    {[9, 10, 11, 12].map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
+                  </optgroup>
+                </select>
+              </label>
+              {selectedWorkGrade >= 5 && (
                 <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
                   Branş
-                  <select value={selectedBranchSubject} onChange={(e) => {
+                  <select value={availableSubjectsForGrade.some((subject) => subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR")) ? selectedBranchSubject : availableSubjectsForGrade[0] || ""} onChange={(e) => {
                     const nextSubject = e.target.value;
-                    const nextGrade = Array.from({ length: 8 }, (_, index) => index + 5).find((grade) =>
-                      getGradeSubjects(grade, state.subjectCatalogByGrade).some((subject) => subject.toLocaleLowerCase("tr-TR") === nextSubject.toLocaleLowerCase("tr-TR"))
-                    ) ?? 5;
-                    const nextGroup = groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === nextSubject.toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade && group.section?.endsWith(`/${state.preferredSection || "A"}`));
+                    const nextGroup = groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === nextSubject.toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === selectedWorkGrade);
                     if (nextGroup) setSelectedGroupKey(nextGroup.groupKey);
-                    applyUpdate({ ...state, preferredSubject: nextSubject, preferredGradeLevel: nextGrade, preferredGroupKey: nextGroup?.groupKey, kademe: nextGrade >= 9 ? "lise" : "ortaokul", updatedAt: Date.now() }, "Branş seçimi kaydedildi");
+                    applyUpdate({
+                      ...state,
+                      mode: "brans",
+                      preferredSubject: nextSubject,
+                      preferredGradeLevel: selectedWorkGrade,
+                      preferredGroupKey: nextGroup?.groupKey,
+                      kademe: selectedWorkGrade <= 8 ? "ortaokul" : "lise",
+                      updatedAt: Date.now()
+                    }, "Branş seçimi kaydedildi");
                   }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
-                    {branchSubjects.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+                    {availableSubjectsForGrade.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
                   </select>
                 </label>
-                <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
-                  Sınıf düzeyi
-                  <select value={selectedWorkGrade} onChange={(e) => {
-                    const nextGrade = Number(e.target.value);
-                    const nextGroup = groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade && group.section?.endsWith(`/${state.preferredSection || "A"}`))
-                      || groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR") && gradeFromSection(group.section) === nextGrade);
-                    if (nextGroup) setSelectedGroupKey(nextGroup.groupKey);
-                    applyUpdate({ ...state, preferredGradeLevel: nextGrade, preferredGroupKey: nextGroup?.groupKey, kademe: nextGrade >= 9 ? "lise" : "ortaokul", updatedAt: Date.now() }, "Sınıf düzeyi kaydedildi");
-                  }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
-                    {branchGradeOptions.map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
-                  Şube
-                  <select value={state.preferredSection || "A"} onChange={(e) => {
-                    const nextSection = e.target.value;
-                    const nextGroup = groups.find((group) => group.subject.toLocaleLowerCase("tr-TR") === selectedBranchSubject.toLocaleLowerCase("tr-TR") && group.section === `${selectedWorkGrade}/${nextSection}`);
-                    if (nextGroup) setSelectedGroupKey(nextGroup.groupKey);
-                    applyUpdate({ ...state, preferredSection: nextSection, preferredGroupKey: nextGroup?.groupKey, updatedAt: Date.now() }, "Şube seçimi kaydedildi");
-                  }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
-                    {sectionOptions.map((section) => <option key={section} value={section}>{section} Şubesi</option>)}
-                  </select>
-                </label>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
-                  Sınıf düzeyi
-                  <select value={Math.min(4, Math.max(1, selectedWorkGrade))} onChange={(e) => {
-                    const nextGrade = Number(e.target.value);
-                    const nextGroup = groups.find((group) => gradeFromSection(group.section) === nextGrade && group.section?.endsWith(`/${state.preferredSection || "A"}`))
-                      || groups.find((group) => gradeFromSection(group.section) === nextGrade);
-                    if (nextGroup) setSelectedGroupKey(nextGroup.groupKey);
-                    applyUpdate({ ...state, preferredGradeLevel: nextGrade, preferredGroupKey: nextGroup?.groupKey, gradeLevel: nextGrade, updatedAt: Date.now() }, "Sınıf düzeyi kaydedildi");
-                  }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
-                    {[1, 2, 3, 4].map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs font-bold text-[var(--muted)]">
-                  Şube
-                  <select value={state.preferredSection || "A"} onChange={(e) => {
-                    const nextSection = e.target.value;
-                    const grade = Math.min(4, Math.max(1, selectedWorkGrade));
-                    const nextGroup = groups.find((group) => gradeFromSection(group.section) === grade && group.section === `${grade}/${nextSection}`);
-                    if (nextGroup) setSelectedGroupKey(nextGroup.groupKey);
-                    applyUpdate({ ...state, preferredSection: nextSection, preferredGroupKey: nextGroup?.groupKey, updatedAt: Date.now() }, "Şube seçimi kaydedildi");
-                  }} className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold">
-                    {sectionOptions.map((section) => <option key={section} value={section}>{section} Şubesi</option>)}
-                  </select>
-                </label>
-              </div>
-            )}
-            <p className="m-0 text-xs text-[var(--muted)]">Bu seçimler ders programından bağımsız kaydedilir. Ders programında ilgili sınıf ve branş bulunduğunda o çalışma alanı otomatik açılır.</p>
+              )}
+            </div>
+            <p className="m-0 text-xs text-[var(--muted)]">İlkokulda sınıf öğretmeni görünümü, ortaokul ve lisede seçilen sınıf düzeyine ait branş görünümü otomatik açılır.</p>
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
