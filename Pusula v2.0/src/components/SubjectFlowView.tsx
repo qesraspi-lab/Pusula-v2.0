@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { getLessonDateIso, shiftGroupOutcomes } from "../core/calendarShift";
 import { getSubjectPalette, splitOutcomeCode } from "../core/mebPalette";
 import { LessonUnitGroup, PusulaStateV3, makeCellKey } from "../core/schema";
+import { gradeFromSection } from "../core/mebCatalog";
 import { backupAndResetSubjectGroup, confirmDownloadedSubjectGroupBackup, PendingSubjectGroupBackup } from "../core/subjectReset";
 import { shareOrDownloadBlob } from "../core/mobileDownload";
 
@@ -38,11 +39,25 @@ export const SubjectFlowView: React.FC<Props> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
+  const gradeOptions = Array.from(new Set(
+    groups.map((group) => gradeFromSection(group.section)).filter((grade): grade is number => grade !== undefined)
+  )).sort((a, b) => a - b);
+  const [selectedGrade, setSelectedGrade] = useState<number>(
+    () => gradeFromSection(activeGroup?.section) ?? state.gradeLevel ?? gradeOptions[0] ?? 5
+  );
+  const visibleGroups = gradeOptions.length > 1
+    ? groups.filter((group) => gradeFromSection(group.section) === selectedGrade)
+    : groups;
 
   useEffect(() => {
     setConfirmOverwrite(false);
     setSelectedOutcomeLines({});
   }, [week, activeGroup?.groupKey]);
+
+  useEffect(() => {
+    const activeGrade = gradeFromSection(activeGroup?.section);
+    if (activeGrade !== undefined && activeGrade !== selectedGrade) setSelectedGrade(activeGrade);
+  }, [activeGroup?.section, selectedGrade]);
 
   useEffect(() => {
     if (!editingCell || !textareaRef.current) return;
@@ -53,11 +68,11 @@ export const SubjectFlowView: React.FC<Props> = ({
 
   useEffect(() => {
     if (!activeGroup) return;
-    const idx = groups.findIndex((g) => g.groupKey === activeGroup.groupKey);
+    const idx = visibleGroups.findIndex((g) => g.groupKey === activeGroup.groupKey);
     if (idx >= 0) {
       tabRefs.current[idx]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
     }
-  }, [activeGroup, groups]);
+  }, [activeGroup, visibleGroups]);
 
   if (groups.length === 0 || !activeGroup) {
     return (
@@ -191,8 +206,11 @@ export const SubjectFlowView: React.FC<Props> = ({
     onNotify(`${empties.length} boş ders saatine yayıldı.`);
   };
 
-  const siblingGroups = groups.filter(
-    (g) => g.groupKey !== activeGroup.groupKey && g.subject.toLocaleLowerCase("tr-TR") === activeGroup.subject.toLocaleLowerCase("tr-TR")
+  const activeGrade = gradeFromSection(activeGroup.section);
+  const siblingGroups = groups.filter((g) =>
+    g.groupKey !== activeGroup.groupKey &&
+    g.subject.toLocaleLowerCase("tr-TR") === activeGroup.subject.toLocaleLowerCase("tr-TR") &&
+    (state.mode !== "brans" || gradeFromSection(g.section) === activeGrade)
   );
 
   const copyToSiblingSections = () => {
@@ -383,6 +401,30 @@ export const SubjectFlowView: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-3">
+      {state.mode === "brans" && gradeOptions.length > 1 && (
+        <div className="kd-card flex flex-wrap items-center justify-between gap-3 p-3">
+          <div>
+            <p className="m-0 text-sm font-bold">Sınıf düzeyi</p>
+            <p className="m-0 text-xs text-[var(--muted)]">Önce sınıfı seç; yalnızca o düzeydeki ders ve şubeler gösterilir.</p>
+          </div>
+          <select
+            aria-label="Branş öğretmeni sınıf düzeyi"
+            value={selectedGrade}
+            onChange={(e) => {
+              const nextGrade = Number(e.target.value);
+              setSelectedGrade(nextGrade);
+              const firstGroup = groups.find((group) => gradeFromSection(group.section) === nextGrade);
+              if (firstGroup) {
+                onSelectGroup(firstGroup.groupKey);
+                setEditingCell(null);
+              }
+            }}
+            className="h-11 min-w-36 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-bold"
+          >
+            {gradeOptions.map((grade) => <option key={grade} value={grade}>{grade}. Sınıf</option>)}
+          </select>
+        </div>
+      )}
       {/* Yapışkan Yatay Ders/Şube Sekmeleri */}
       <nav
         role="tablist"
@@ -395,7 +437,7 @@ export const SubjectFlowView: React.FC<Props> = ({
         }}
         className="tabs-scroll sticky top-[env(safe-area-inset-top,0px)] z-10 flex gap-2 overflow-x-auto bg-[var(--bg)] py-1.5"
       >
-        {groups.map((grp, idx) => {
+        {visibleGroups.map((grp, idx) => {
           const isSel = grp.groupKey === activeGroup.groupKey;
           const cnt = grp.lessons.filter(
             (l) => (state.outcomes[makeCellKey(week, l.dayIndex, l.slotIndex)] || "").trim().length > 0
@@ -446,8 +488,8 @@ export const SubjectFlowView: React.FC<Props> = ({
           if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) {
             const cur = groups.findIndex((g) => g.groupKey === activeGroup.groupKey);
             const nextIdx = cur + (dx < 0 ? 1 : -1);
-            if (nextIdx >= 0 && nextIdx < groups.length) {
-              onSelectGroup(groups[nextIdx].groupKey);
+            if (nextIdx >= 0 && nextIdx < visibleGroups.length) {
+              onSelectGroup(visibleGroups[nextIdx].groupKey);
               setEditingCell(null);
             }
           }
@@ -471,7 +513,7 @@ export const SubjectFlowView: React.FC<Props> = ({
             </button>
             {siblingGroups.length > 0 && (
               <button type="button" onClick={copyToSiblingSections} className="kd-btn min-h-10 text-[13px]">
-                Diğer şubelere aktar ({siblingGroups.length})
+                Aynı sınıfın diğer şubelerine aktar ({siblingGroups.length})
               </button>
             )}
             {week > 1 && (
