@@ -72,6 +72,11 @@ jobs:
             Write-Host "[PASS] PowerShell syntax: $file"
           }
 
+      - name: Validate project DURUM.md
+        shell: powershell
+        working-directory: Pusula v2.0
+        run: ..\BELGELER\mo-chen-yukle\check.ps1 -DurumOnly
+
       - name: Run date validation regression tests
         shell: powershell
         run: .\BELGELER\mo-chen-yukle\tests\Test-Validation.ps1
