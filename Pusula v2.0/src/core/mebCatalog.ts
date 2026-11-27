@@ -98,7 +98,7 @@ export function getGradeSubjects(
 
 export function gradeFromSection(section?: string): number | undefined {
   if (!section) return undefined;
-  const match = /^\\s*(1[0-2]|[1-9])\\s*\\//.exec(section);
+  const match = /^\s*(1[0-2]|[1-9])\s*\//.exec(section);
   return match ? Number(match[1]) : undefined;
 }
 
