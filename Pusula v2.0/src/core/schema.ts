@@ -14,6 +14,8 @@ export interface HolidayWeek {
 export interface PusulaStateV3 {
   schoolName?: string;
   teacherName?: string;
+  /** Preferred branch opened by default for branch teachers. */
+  preferredSubject?: string;
   version: 3;
   kademe: Kademe;
   mode: TeacherMode;
@@ -221,6 +223,7 @@ export function migrateV2ToV3(raw: unknown): PusulaStateV3 | null {
           : undefined,
       schoolName: typeof src.schoolName === "string" ? src.schoolName : undefined,
       teacherName: typeof src.teacherName === "string" ? src.teacherName : undefined,
+      preferredSubject: typeof src.preferredSubject === "string" ? src.preferredSubject : undefined,
       slotsPerDay: slots,
       maxWeek: typeof src.maxWeek === "number" ? src.maxWeek : 45,
       teachingWeeks: typeof src.teachingWeeks === "number" ? Math.min(45, Math.max(30, Math.round(src.teachingWeeks))) : undefined,
